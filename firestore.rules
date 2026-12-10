@@ -1,0 +1,490 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // 1. Default-Deny Safety Net
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    // 2. Hardened Global Helpers
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_.\\-]+$');
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function authEmailMatchesId(adminId) {
+      return isSignedIn()
+        && request.auth.token.email is string
+        && request.auth.token.email == (adminId.lower() + '@iab.internal');
+    }
+
+    function hasAuthRecord() {
+      return isSignedIn() && exists(/databases/$(database)/documents/auth_users/$(request.auth.uid));
+    }
+
+    function authRecord() {
+      return get(/databases/$(database)/documents/auth_users/$(request.auth.uid)).data;
+    }
+
+    function isActiveStaff() {
+      return isSignedIn() && (
+        request.auth.token.email == 'aman@iab.internal' ||
+        request.auth.token.email == 'iab-1248@moe-dl.edu.my' ||
+        (hasAuthRecord() && authRecord().isActive == true)
+      );
+    }
+
+    function isSuperAdmin() {
+      return isSignedIn() && (
+        request.auth.token.email == 'aman@iab.internal' ||
+        request.auth.token.email == 'iab-1248@moe-dl.edu.my' ||
+        (
+          hasAuthRecord() &&
+          authRecord().isActive == true &&
+          (authRecord().role == 'SUPER_ADMIN' || authRecord().levelId == 'SUPER_ADMIN')
+        )
+      );
+    }
+
+    function hasPageRead(pageKey) {
+      return isSuperAdmin() || (
+        isActiveStaff() &&
+        hasAuthRecord() &&
+        (
+          (authRecord().pageAccess is map && pageKey in authRecord().pageAccess) ||
+          (authRecord().allowedPages is list && pageKey in authRecord().allowedPages)
+        )
+      );
+    }
+
+    function hasPageEdit(pageKey) {
+      return isSuperAdmin() || (
+        isActiveStaff() &&
+        hasAuthRecord() &&
+        authRecord().pageAccess is map &&
+        pageKey in authRecord().pageAccess &&
+        authRecord().pageAccess[pageKey] == 'edit'
+      );
+    }
+
+    function isKetuaPusat() {
+      return isActiveStaff() && hasAuthRecord() && authRecord().levelId == 'KETUA_PUSAT';
+    }
+
+    function isKetuaJabatan() {
+      return isActiveStaff() && hasAuthRecord() && authRecord().levelId == 'KETUA_JABATAN';
+    }
+
+    // 3. Entity Validation Blueprints
+    function isValidProgram(data) {
+      return data.keys().hasAll(['namaProgram', 'pusat', 'jabatan', 'statusProgram'])
+        && data.keys().hasOnly([
+          'id', 'namaProgram', 'kodProgram', 'jenisProgram', 'tarikhMula', 'tarikhTamat',
+          'tempoh', 'jumlahHari', 'tempat', 'negeri', 'bilanganPeserta',
+          'pengurusId', 'pengurusNama', 'pengurusBersamaId', 'pengurusBersamaNama',
+          'urusSetiaId', 'urusSetiaNama',
+          'kluster', 'pusat', 'jabatan', 'sumberKewangan',
+          'os21000', 'os24000', 'os27000', 'os29000', 'jumlahRm',
+          'os21000Belanja', 'os24000Belanja', 'os27000Belanja', 'os29000Belanja', 'jumlahBelanjaRm',
+          'os21000Penjimatan', 'os24000Penjimatan', 'os27000Penjimatan', 'os29000Penjimatan', 'jumlahPenjimatanRm',
+          'statusProgram', 'tahun', 'bulan', 'catatan', 'didaftarOleh', 'tarikhDaftar', 'rekodPindaan'
+        ])
+        && data.namaProgram is string && data.namaProgram.size() >= 1 && data.namaProgram.size() <= 400
+        && (!('kluster' in data) || (data.kluster is string && data.kluster.size() <= 200))
+        && data.pusat is string && data.pusat.size() <= 250
+        && data.jabatan is string && data.jabatan.size() <= 250
+        && data.statusProgram is string && data.statusProgram.size() <= 100
+        && (!('kodProgram' in data) || (data.kodProgram is string && data.kodProgram.size() <= 120))
+        && (!('urusSetiaId' in data) || (data.urusSetiaId is string && data.urusSetiaId.size() <= 100))
+        && (!('urusSetiaNama' in data) || (data.urusSetiaNama is string && data.urusSetiaNama.size() <= 200))
+        && (!('catatan' in data) || (data.catatan is string && data.catatan.size() <= 2000))
+        && (!('didaftarOleh' in data) || (data.didaftarOleh is string && data.didaftarOleh.size() <= 200))
+        && (!('tarikhDaftar' in data) || (data.tarikhDaftar is string && data.tarikhDaftar.size() <= 64))
+        && (!('rekodPindaan' in data) || (data.rekodPindaan is list && data.rekodPindaan.size() <= 200));
+    }
+
+    function isValidPegawai(data) {
+      return data.keys().hasAll(['id', 'nama'])
+        && data.keys().hasOnly(['id', 'label', 'nama', 'pusat', 'jabatan', 'jawatan', 'emel', 'noHp', 'photoUrl'])
+        && data.id is string && data.id.size() >= 1 && data.id.size() <= 128
+        && data.nama is string && data.nama.size() >= 1 && data.nama.size() <= 200
+        && (!('pusat' in data) || (data.pusat is string && data.pusat.size() <= 250))
+        && (!('jabatan' in data) || (data.jabatan is string && data.jabatan.size() <= 250))
+        && (!('jawatan' in data) || (data.jawatan is string && data.jawatan.size() <= 150))
+        && (!('emel' in data) || (data.emel is string && data.emel.size() <= 200))
+        && (!('noHp' in data) || (data.noHp is string && data.noHp.size() <= 50))
+        && (!('photoUrl' in data) || (data.photoUrl is string && data.photoUrl.size() <= 350000));
+    }
+
+    function isValidAdmin(data) {
+      return data.keys().hasAll(['id', 'name', 'role', 'createdAt'])
+        && data.keys().hasOnly([
+          'id', 'authUid', 'firebaseAuthSynced', 'password', 'name', 'role', 'levelId',
+          'pusat', 'jabatan', 'allowedJabatans', 'jabatanAccess', 'allowedPages',
+          'pageAccess', 'emel', 'noHp', 'photoUrl', 'isActive', 'lastLoginAt', 'createdAt'
+        ])
+        && data.id is string && data.id.size() >= 1 && data.id.size() <= 128
+        && data.name is string && data.name.size() >= 1 && data.name.size() <= 200
+        && data.role in ['SUPER_ADMIN', 'ADMIN']
+        && data.createdAt is string && data.createdAt.size() <= 64
+        && (!('authUid' in data) || (data.authUid is string && data.authUid.size() <= 128))
+        && (!('firebaseAuthSynced' in data) || data.firebaseAuthSynced is bool)
+        && (!('password' in data) || (data.password is string && data.password.size() <= 128))
+        && (!('isActive' in data) || data.isActive is bool)
+        && (!('emel' in data) || (data.emel is string && data.emel.size() <= 200))
+        && (!('noHp' in data) || (data.noHp is string && data.noHp.size() <= 50))
+        && (!('photoUrl' in data) || (data.photoUrl is string && data.photoUrl.size() <= 350000))
+        && (!('allowedJabatans' in data) || (data.allowedJabatans is list && data.allowedJabatans.size() <= 200))
+        && (!('allowedPages' in data) || (data.allowedPages is list && data.allowedPages.size() <= 50));
+    }
+
+    function isValidAuthUser(data, uidParam) {
+      return data.keys().hasAll(['uid', 'adminId', 'role', 'isActive'])
+        && data.keys().hasOnly([
+          'uid', 'adminId', 'role', 'levelId', 'isActive',
+          'pageAccess', 'jabatanAccess', 'allowedPages', 'allowedJabatans', 'updatedAt'
+        ])
+        && data.uid == uidParam
+        && data.adminId is string && data.adminId.size() >= 1 && data.adminId.size() <= 128
+        && data.role in ['SUPER_ADMIN', 'ADMIN']
+        && data.isActive is bool
+        && (!('allowedPages' in data) || (data.allowedPages is list && data.allowedPages.size() <= 50))
+        && (!('allowedJabatans' in data) || (data.allowedJabatans is list && data.allowedJabatans.size() <= 200));
+    }
+
+    function isValidMasterData(docId, data) {
+      return docId == 'settings'
+        ? data.keys().hasOnly([
+            'klusterList', 'klusterMap', 'pusatList', 'jabatanMap',
+            'sumberKewanganList', 'statusProgramList', 'jenisProgramList', 'jawatanList',
+            'budgetRates', 'monitoringSettings'
+          ])
+          && (!('jenisProgramList' in data) || (data.jenisProgramList is list && data.jenisProgramList.size() <= 200))
+        : (docId == 'peruntukan_fasa' && data.keys().hasOnly(['list']) && data.list is list && data.list.size() <= 100);
+    }
+
+    function isValidSubwaran(data) {
+      return data.keys().hasAll(['id', 'sumberKewangan', 'namaPtj', 'namaProgram'])
+        && data.keys().hasOnly([
+          'id', 'sumberKewangan', 'kluster', 'pusat', 'namaPtj', 'ptjLain', 'tarikhSubWaran', 'tahun',
+          'os21000', 'os24000', 'os27000', 'os29000', 'jumlah',
+          'namaProgram', 'objektif', 'pegawaiPic', 'createdAt'
+        ])
+        && data.id is string && data.id.size() <= 128
+        && data.sumberKewangan is string && data.sumberKewangan.size() <= 150
+        && (!('kluster' in data) || (data.kluster is string && data.kluster.size() <= 200))
+        && (!('pusat' in data) || (data.pusat is string && data.pusat.size() <= 250))
+        && data.namaPtj is string && data.namaPtj.size() <= 100
+        && data.namaProgram is string && data.namaProgram.size() <= 400
+        && (!('tahun' in data) || (data.tahun is number && data.tahun >= 2000 && data.tahun <= 2100))
+        && (!('objektif' in data) || (data.objektif is string && data.objektif.size() <= 1000));
+    }
+
+    function isValidActivityLog(data) {
+      return data.keys().hasAll(['log_id', 'user_id', 'action_type', 'module_name', 'timestamp', 'status'])
+        && data.keys().hasOnly([
+          'log_id', 'user_id', 'user_name', 'user_email', 'user_role',
+          'action_type', 'module_name', 'activity_description', 'record_id',
+          'ip_address', 'device_info', 'session_id', 'timestamp',
+          'malaysia_date', 'malaysia_datetime_display', 'duration_seconds', 'status'
+        ])
+        && data.log_id is string && data.log_id.size() >= 1 && data.log_id.size() <= 128
+        && data.user_id is string && data.user_id.size() >= 1 && data.user_id.size() <= 128
+        && data.action_type is string && data.action_type.size() >= 1 && data.action_type.size() <= 64
+        && data.module_name is string && data.module_name.size() >= 1 && data.module_name.size() <= 150
+        && data.timestamp is string && data.timestamp.size() <= 64
+        && data.status in ['SUCCESS', 'FAILED', 'BLOCKED']
+        && (!('activity_description' in data) || (data.activity_description is string && data.activity_description.size() <= 1000))
+        && (!('duration_seconds' in data) || (data.duration_seconds is number && data.duration_seconds >= 0 && data.duration_seconds <= 86400));
+    }
+
+    function isValidSecurityAlert(data) {
+      return data.keys().hasAll(['alert_id', 'rule_code', 'title', 'severity', 'status', 'timestamp'])
+        && data.keys().hasOnly([
+          'alert_id', 'rule_code', 'title', 'description', 'severity', 'status',
+          'user_id', 'user_name', 'module_name', 'trigger_count', 'related_log_ids',
+          'timestamp', 'malaysia_datetime_display', 'reviewed_by', 'reviewed_at'
+        ])
+        && data.alert_id is string && data.alert_id.size() >= 1 && data.alert_id.size() <= 128
+        && data.rule_code is string && data.rule_code.size() <= 64
+        && data.title is string && data.title.size() <= 200
+        && data.severity in ['Critical', 'High', 'Medium', 'Low']
+        && data.status in ['New', 'Under Review', 'Resolved']
+        && data.timestamp is string && data.timestamp.size() <= 64
+        && (!('related_log_ids' in data) || (data.related_log_ids is list && data.related_log_ids.size() <= 100));
+    }
+
+    function isValidJabatanAllocation(data) {
+      return data.keys().hasAll([
+          'id', 'pusat', 'jabatan', 'tahun', 'tarikh',
+          'os21000', 'os24000', 'os27000', 'os29000', 'jumlah',
+          'diagihkanOlehId', 'diagihkanOlehNama', 'createdAt'
+        ])
+        && data.keys().hasOnly([
+          'id', 'pusat', 'jabatan', 'tahun', 'tarikh',
+          'os21000', 'os24000', 'os27000', 'os29000', 'jumlah',
+          'catatan', 'diagihkanOlehId', 'diagihkanOlehNama', 'createdAt', 'createdAtMs', 'serverCreatedAt'
+        ])
+        && data.id is string && data.id.size() >= 1 && data.id.size() <= 128
+        && data.pusat is string && data.pusat.size() >= 1 && data.pusat.size() <= 250
+        && data.jabatan is string && data.jabatan.size() >= 1 && data.jabatan.size() <= 250
+        && data.tahun is number && data.tahun >= 2000 && data.tahun <= 2100
+        && data.tarikh is string && data.tarikh.size() >= 1 && data.tarikh.size() <= 30
+        && data.os21000 is number && data.os21000 >= 0
+        && data.os24000 is number && data.os24000 >= 0
+        && data.os27000 is number && data.os27000 >= 0
+        && data.os29000 is number && data.os29000 >= 0
+        && data.jumlah is number && data.jumlah > 0
+        && (!('catatan' in data) || (data.catatan is string && data.catatan.size() <= 1000))
+        && data.diagihkanOlehId is string && data.diagihkanOlehId.size() >= 1 && data.diagihkanOlehId.size() <= 128
+        && data.diagihkanOlehNama is string && data.diagihkanOlehNama.size() >= 1 && data.diagihkanOlehNama.size() <= 200
+        && data.createdAt is string && data.createdAt.size() <= 64
+        && (!('createdAtMs' in data) || (data.createdAtMs is number && data.createdAtMs >= 0))
+        && (!('serverCreatedAt' in data) || data.serverCreatedAt is timestamp);
+    }
+
+    function isValidJabatanPullback(data) {
+      return data.keys().hasAll([
+          'id', 'pusat', 'jabatan', 'tahun', 'jenisTindakan', 'sumberBaki', 'tarikh',
+          'os21000', 'os24000', 'os27000', 'os29000', 'jumlah',
+          'dilakukanOlehId', 'dilakukanOlehNama', 'dilakukanOlehPeranan', 'createdAt'
+        ])
+        && data.keys().hasOnly([
+          'id', 'pusat', 'jabatan', 'tahun', 'jenisTindakan', 'sumberBaki', 'tarikh',
+          'os21000', 'os24000', 'os27000', 'os29000', 'jumlah',
+          'catatan', 'dilakukanOlehId', 'dilakukanOlehNama', 'dilakukanOlehPeranan', 'createdAt'
+        ])
+        && data.id is string && data.id.size() >= 1 && data.id.size() <= 128
+        && data.pusat is string && data.pusat.size() >= 1 && data.pusat.size() <= 250
+        && data.jabatan is string && data.jabatan.size() >= 1 && data.jabatan.size() <= 250
+        && data.tahun is number && data.tahun >= 2000 && data.tahun <= 2100
+        && data.jenisTindakan in ['TARIK', 'PULANGKAN']
+        && data.sumberBaki in ['ASAL', 'PENJIMATAN']
+        && data.tarikh is string && data.tarikh.size() >= 1 && data.tarikh.size() <= 30
+        && data.os21000 is number && data.os21000 >= 0
+        && data.os24000 is number && data.os24000 >= 0
+        && data.os27000 is number && data.os27000 >= 0
+        && data.os29000 is number && data.os29000 >= 0
+        && data.jumlah is number && data.jumlah > 0
+        && (!('catatan' in data) || (data.catatan is string && data.catatan.size() <= 1000))
+        && data.dilakukanOlehId is string && data.dilakukanOlehId.size() >= 1 && data.dilakukanOlehId.size() <= 128
+        && data.dilakukanOlehNama is string && data.dilakukanOlehNama.size() >= 1 && data.dilakukanOlehNama.size() <= 200
+        && data.dilakukanOlehPeranan is string && data.dilakukanOlehPeranan.size() >= 1 && data.dilakukanOlehPeranan.size() <= 100
+        && data.createdAt is string && data.createdAt.size() <= 64;
+    }
+
+    function isValidPusatJabatanMessage(data) {
+      return data.keys().hasAll([
+          'id', 'pusat', 'jabatan', 'tahun', 'pengirimId', 'pengirimNama',
+          'pengirimLevel', 'mesej', 'createdAt', 'malaysiaDisplay'
+        ])
+        && data.keys().hasOnly([
+          'id', 'pusat', 'jabatan', 'tahun', 'pengirimId', 'pengirimNama',
+          'pengirimLevel', 'mesej', 'topik', 'createdAt', 'createdAtMs', 'serverCreatedAt', 'malaysiaDisplay'
+        ])
+        && data.id is string && data.id.size() >= 1 && data.id.size() <= 128
+        && data.pusat is string && data.pusat.size() >= 1 && data.pusat.size() <= 250
+        && data.jabatan is string && data.jabatan.size() >= 1 && data.jabatan.size() <= 250
+        && data.tahun is number && data.tahun >= 2000 && data.tahun <= 2100
+        && data.pengirimId is string && data.pengirimId.size() >= 1 && data.pengirimId.size() <= 128
+        && data.pengirimNama is string && data.pengirimNama.size() >= 1 && data.pengirimNama.size() <= 200
+        && data.pengirimLevel is string && data.pengirimLevel.size() >= 1 && data.pengirimLevel.size() <= 64
+        && data.mesej is string && data.mesej.size() >= 1 && data.mesej.size() <= 2000
+        && (!('topik' in data) || data.topik in ['BAKI', 'PENARIKAN', 'PEMULANGAN', 'AGIHAN', 'UMUM'])
+        && data.createdAt is string && data.createdAt.size() <= 64
+        && (!('createdAtMs' in data) || (data.createdAtMs is number && data.createdAtMs >= 0))
+        && (!('serverCreatedAt' in data) || data.serverCreatedAt is timestamp)
+        && data.malaysiaDisplay is string && data.malaysiaDisplay.size() <= 64;
+    }
+
+    // 4. Collection Rules
+
+    // Programs - Public read for Dashboard Program; authenticated authorized edit for writes
+    match /programs/{programId} {
+      allow get: if isValidId(programId);
+      allow list: if true;
+      allow create, update: if isValidId(programId)
+        && isValidProgram(incoming())
+        && (
+          isSuperAdmin() ||
+          hasPageEdit('PERINCIAN PROGRAM') ||
+          hasPageEdit('DASHBOARD BERSEPADU') ||
+          hasPageEdit('PERBELANJAAN') ||
+          hasPageEdit('JABATAN') ||
+          hasPageEdit('PUSAT')
+        );
+      allow delete: if isValidId(programId)
+        && (isSuperAdmin() || hasPageEdit('PERINCIAN PROGRAM') || hasPageEdit('DASHBOARD BERSEPADU'));
+    }
+
+    // Pegawai - Public read for filters/dropdowns; Super Admin manage (staff can update own photoUrl)
+    match /pegawai/{pegawaiId} {
+      allow get: if isValidId(pegawaiId);
+      allow list: if true;
+      allow create: if isSuperAdmin() && isValidId(pegawaiId) && isValidPegawai(incoming());
+      allow delete: if isSuperAdmin() && isValidId(pegawaiId);
+      allow update: if isValidId(pegawaiId) && isValidPegawai(incoming()) && (
+        isSuperAdmin() ||
+        (isActiveStaff() && incoming().diff(existing()).affectedKeys().hasOnly(['photoUrl', 'noHp', 'emel']))
+      );
+    }
+
+    // Admins - Strictly private & authenticated (no public reads, self-update locked to safe profile fields)
+    match /admins/{adminId} {
+      allow get: if isSignedIn() && isValidId(adminId) && (
+        isSuperAdmin() ||
+        hasPageRead('ADMIN MONITORING DASHBOARD') ||
+        authEmailMatchesId(adminId) ||
+        (existing().keys().hasAny(['authUid']) && existing().authUid == request.auth.uid)
+      );
+      allow list: if isSignedIn() && (isSuperAdmin() || hasPageRead('ADMIN MONITORING DASHBOARD'));
+      allow create: if isValidId(adminId) && isValidAdmin(incoming()) && (
+        isSuperAdmin() ||
+        (isSignedIn() && adminId == 'AMAN' && request.auth.token.email == 'aman@iab.internal')
+      );
+      allow update: if isValidId(adminId) && isValidAdmin(incoming()) && (
+        isSuperAdmin() ||
+        (
+          isSignedIn() &&
+          (authEmailMatchesId(adminId) || (existing().keys().hasAny(['authUid']) && existing().authUid == request.auth.uid)) &&
+          incoming().diff(existing()).affectedKeys().hasOnly(['photoUrl', 'noHp', 'emel', 'lastLoginAt', 'authUid', 'firebaseAuthSynced', 'password']) &&
+          (!('password' in incoming().diff(existing()).affectedKeys()) || (incoming().password is string && incoming().password.size() >= 1 && incoming().password.size() <= 128))
+        )
+      );
+      allow delete: if isSuperAdmin() && isValidId(adminId) && adminId != 'AMAN';
+    }
+
+    // Trusted RBAC lookup table keyed by Firebase Auth UID
+    match /auth_users/{uid} {
+      allow get: if isSignedIn() && isValidId(uid) && (request.auth.uid == uid || isSuperAdmin());
+      allow list: if isSuperAdmin();
+      allow create, update: if isValidId(uid) && isValidAuthUser(incoming(), uid) && (
+        isSuperAdmin() ||
+        (
+          isSignedIn() &&
+          request.auth.uid == uid &&
+          request.auth.token.email == 'aman@iab.internal' &&
+          incoming().adminId == 'AMAN' &&
+          incoming().role == 'SUPER_ADMIN'
+        )
+      );
+      allow delete: if isSuperAdmin() && isValidId(uid);
+    }
+
+    // Master Data & Monitoring Cost Settings
+    match /master_data/{docId} {
+      allow get: if isValidId(docId);
+      allow list: if true;
+      allow create, update: if isValidId(docId) && isValidMasterData(docId, incoming()) && (
+        isSuperAdmin() ||
+        (docId == 'peruntukan_fasa' && hasPageEdit('PERUNTUKAN'))
+      );
+      allow delete: if isSuperAdmin() && isValidId(docId);
+    }
+
+    // Subwaran
+    match /subwaran/{subwaranId} {
+      allow get: if isValidId(subwaranId);
+      allow list: if true;
+      allow create, update: if isValidId(subwaranId) && isValidSubwaran(incoming()) && (
+        isSuperAdmin() || hasPageEdit('SUBWARAN')
+      );
+      allow delete: if isValidId(subwaranId) && (isSuperAdmin() || hasPageEdit('SUBWARAN'));
+    }
+
+    // User Activity Logs - Append-only audit trail; read restricted to authorized Monitoring users
+    match /user_activity_logs/{logId} {
+      allow get, list: if isSignedIn() && (isSuperAdmin() || hasPageRead('ADMIN MONITORING DASHBOARD'));
+      allow create: if isSignedIn() && isValidId(logId) && isValidActivityLog(incoming());
+      allow update, delete: if false;
+    }
+
+    // Security Alerts - Read restricted to Monitoring users; triage updates restricted to status/review fields
+    match /security_alerts/{alertId} {
+      allow get, list: if isSignedIn() && (isSuperAdmin() || hasPageRead('ADMIN MONITORING DASHBOARD'));
+      allow create: if isSignedIn() && isValidId(alertId) && isValidSecurityAlert(incoming());
+      allow update: if isValidId(alertId)
+        && isValidSecurityAlert(incoming())
+        && (isSuperAdmin() || hasPageEdit('ADMIN MONITORING DASHBOARD'))
+        && incoming().diff(existing()).affectedKeys().hasOnly(['status', 'reviewed_by', 'reviewed_at']);
+      allow delete: if false;
+    }
+
+    // Jabatan Allocations - Agihan Ketua Pusat kepada Jabatan mengikut pecahan OS
+    // Ketua Pusat hanya boleh memadam rekod agihan dalam tempoh 3 hari (259,200,000 ms); selepas itu Super Admin sahaja.
+    match /jabatan_allocations/{allocationId} {
+      allow get: if isValidId(allocationId) && (isSuperAdmin() || isActiveStaff());
+      allow list: if isSignedIn() && (isSuperAdmin() || isActiveStaff());
+      allow create: if isValidId(allocationId)
+        && isValidJabatanAllocation(incoming())
+        && incoming().serverCreatedAt == request.time
+        && (isSuperAdmin() || isKetuaPusat());
+      allow update: if isValidId(allocationId)
+        && isValidJabatanAllocation(incoming())
+        && isSuperAdmin();
+      allow delete: if isValidId(allocationId) && (
+        isSuperAdmin() ||
+        (
+          isKetuaPusat() &&
+          (
+            !('serverCreatedAt' in existing()) ||
+            (existing().serverCreatedAt is timestamp && (request.time.toMillis() - existing().serverCreatedAt.toMillis()) <= 259200000)
+          )
+        )
+      );
+    }
+
+    // Jabatan Pullbacks - TARIK oleh Ketua Pusat & PULANGKAN oleh Ketua Jabatan
+    match /jabatan_pullbacks/{pullbackId} {
+      allow get: if isValidId(pullbackId) && (isSuperAdmin() || isActiveStaff());
+      allow list: if isSignedIn() && (isSuperAdmin() || isActiveStaff());
+      allow create: if isValidId(pullbackId)
+        && isValidJabatanPullback(incoming())
+        && (
+          isSuperAdmin() ||
+          (isKetuaPusat() && incoming().jenisTindakan == 'TARIK') ||
+          (isKetuaJabatan() && incoming().jenisTindakan == 'PULANGKAN')
+        );
+      allow update: if false;
+      allow delete: if isValidId(pullbackId) && isSuperAdmin();
+    }
+
+    // Pusat-Jabatan Messages - Komunikasi terhad antara Ketua Pusat dan Ketua Jabatan sahaja
+    // Ketua Pusat / Ketua Jabatan boleh memadam mesej sendiri dalam tempoh 10 minit (600,000 ms); selepas itu Super Admin sahaja.
+    match /pusat_jabatan_messages/{messageId} {
+      allow get: if isValidId(messageId) && isSignedIn() && (isSuperAdmin() || isKetuaPusat() || isKetuaJabatan());
+      allow list: if isSignedIn() && (isSuperAdmin() || isKetuaPusat() || isKetuaJabatan());
+      allow create: if isValidId(messageId)
+        && isValidPusatJabatanMessage(incoming())
+        && incoming().serverCreatedAt == request.time
+        && (
+          isSuperAdmin() ||
+          ((isKetuaPusat() || isKetuaJabatan()) && hasAuthRecord() && incoming().pengirimId == authRecord().adminId)
+        );
+      allow update: if false;
+      allow delete: if isValidId(messageId) && (
+        isSuperAdmin() ||
+        (
+          (isKetuaPusat() || isKetuaJabatan()) &&
+          hasAuthRecord() &&
+          existing().pengirimId == authRecord().adminId &&
+          (
+            !('serverCreatedAt' in existing()) ||
+            (existing().serverCreatedAt is timestamp && (request.time.toMillis() - existing().serverCreatedAt.toMillis()) <= 600000)
+          )
+        )
+      );
+    }
+  }
+}
