@@ -158,7 +158,7 @@ export const PegawaiPage: React.FC = () => {
   const isKetuaJabatan = !isSuperAdmin && currentUser?.levelId === 'KETUA_JABATAN';
   const canFilterOfficers = isSuperAdmin || isKetuaPusat || isKetuaJabatan;
 
-  // Authorized officer list for Super Admin, Ketua Pusat (Pusat scope), and Ketua Jabatan (Jabatan scope)
+  // Authorized officer list strictly from Pengurusan Profil Pegawai (pegawaiList) for Super Admin, Ketua Pusat (Pusat scope), and Ketua Jabatan (Jabatan scope)
   const authorizedOfficersList = useMemo(() => {
     if (!currentUser) return [];
     const sortedAll = [...pegawaiList].sort((a, b) => a.nama.localeCompare(b.nama));
@@ -181,36 +181,14 @@ export const PegawaiPage: React.FC = () => {
         }
       });
 
-      const byId = new Map<string, Pegawai>();
-      sortedAll.forEach((pg) => {
+      return sortedAll.filter((pg) => {
         const pgPus = (pg.pusat || '').trim().toUpperCase();
         const pgJab = (pg.jabatan || '').trim().toUpperCase();
-        if (authPusatSet.has(pgPus) || authJabSet.has(pgJab)) {
-          byId.set(pg.id, pg);
+        if (pgPus && pgPus !== 'TIDAK BERKENAAN' && pgPus !== '-') {
+          return authPusatSet.has(pgPus);
         }
+        return Boolean(pgJab && authJabSet.has(pgJab));
       });
-
-      // Also include officers leading/supporting programs under the Ketua Pusat's Pusats
-      programs.forEach((pr) => {
-        if (!authPusatSet.has((pr.pusat || '').trim().toUpperCase())) return;
-        sortedAll.forEach((pg) => {
-          if (byId.has(pg.id)) return;
-          const idUp = (pg.id || '').trim().toUpperCase();
-          const nmUp = (pg.nama || '').trim().toUpperCase();
-          const match =
-            (idUp &&
-              ((pr.pengurusId || '').trim().toUpperCase() === idUp ||
-                (pr.pengurusBersamaId || '').trim().toUpperCase() === idUp ||
-                (pr.urusSetiaId || '').trim().toUpperCase() === idUp)) ||
-            (nmUp &&
-              ((pr.pengurusNama || '').trim().toUpperCase() === nmUp ||
-                (pr.pengurusBersamaNama || '').trim().toUpperCase() === nmUp ||
-                (pr.urusSetiaNama || '').trim().toUpperCase() === nmUp));
-          if (match) byId.set(pg.id, pg);
-        });
-      });
-
-      return Array.from(byId.values()).sort((a, b) => a.nama.localeCompare(b.nama));
     }
 
     if (isKetuaJabatan) {
@@ -219,34 +197,10 @@ export const PegawaiPage: React.FC = () => {
         .filter((j) => j && j !== 'TIDAK BERKENAAN' && j !== 'SEMUA JABATAN');
       const authJabSet = new Set(authJabs);
 
-      const byId = new Map<string, Pegawai>();
-      sortedAll.forEach((pg) => {
-        if (authJabSet.has((pg.jabatan || '').trim().toUpperCase())) {
-          byId.set(pg.id, pg);
-        }
+      return sortedAll.filter((pg) => {
+        const pgJab = (pg.jabatan || '').trim().toUpperCase();
+        return Boolean(pgJab && authJabSet.has(pgJab));
       });
-
-      // Also include officers leading/supporting programs under the Ketua Jabatan's Jabatans
-      programs.forEach((pr) => {
-        if (!authJabSet.has((pr.jabatan || '').trim().toUpperCase())) return;
-        sortedAll.forEach((pg) => {
-          if (byId.has(pg.id)) return;
-          const idUp = (pg.id || '').trim().toUpperCase();
-          const nmUp = (pg.nama || '').trim().toUpperCase();
-          const match =
-            (idUp &&
-              ((pr.pengurusId || '').trim().toUpperCase() === idUp ||
-                (pr.pengurusBersamaId || '').trim().toUpperCase() === idUp ||
-                (pr.urusSetiaId || '').trim().toUpperCase() === idUp)) ||
-            (nmUp &&
-              ((pr.pengurusNama || '').trim().toUpperCase() === nmUp ||
-                (pr.pengurusBersamaNama || '').trim().toUpperCase() === nmUp ||
-                (pr.urusSetiaNama || '').trim().toUpperCase() === nmUp));
-          if (match) byId.set(pg.id, pg);
-        });
-      });
-
-      return Array.from(byId.values()).sort((a, b) => a.nama.localeCompare(b.nama));
     }
 
     return [];
@@ -254,7 +208,6 @@ export const PegawaiPage: React.FC = () => {
     currentUser,
     pegawaiList,
     jabatanMap,
-    programs,
     isSuperAdmin,
     isKetuaPusat,
     isKetuaJabatan,

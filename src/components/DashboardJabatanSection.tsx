@@ -62,7 +62,7 @@ export const DashboardJabatanSection: React.FC<DashboardJabatanSectionProps> = (
       >
         <div>
           <span className="text-[11px] font-bold uppercase tracking-wider text-blue-900">
-            2. Dashboard Jabatan · Prestasi, Kewangan &amp; Kalendar
+            3. Dashboard Jabatan · Prestasi, Kewangan &amp; Kalendar
           </span>
           <h3 className="text-base font-bold text-slate-900 mt-0.5 flex items-center gap-2">
             <LayoutDashboard className="w-4 h-4 text-blue-900" />

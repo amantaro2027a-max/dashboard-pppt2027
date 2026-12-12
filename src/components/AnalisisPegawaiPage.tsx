@@ -1236,14 +1236,14 @@ export const AnalisisPegawaiPage: React.FC = () => {
                   className="py-2.5 px-2.5 text-center cursor-pointer hover:bg-slate-200/70 whitespace-nowrap"
                   title="Pengurus (P)"
                 >
-                  Pengurus (P)
+                  P
                 </th>
                 <th
                   onClick={() => handleSort('bersamaCount')}
                   className="py-2.5 px-2.5 text-center cursor-pointer hover:bg-slate-200/70 whitespace-nowrap"
                   title="Pengurus Bersama (PB)"
                 >
-                  Pengurus Bersama (PB)
+                  PB
                 </th>
                 <th
                   onClick={() => handleSort('selesaiCount')}

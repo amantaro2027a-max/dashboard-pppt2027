@@ -141,11 +141,13 @@ export const JabatanPage: React.FC = () => {
 
   // By default hide all sections except Section 1 (1. Nama Jabatan)
   const [expandedSections, setExpandedSections] = useState<{
+    statistikJabatan: boolean;
     dashboardJabatan: boolean;
     kewangan: boolean;
     chat: boolean;
     s3: boolean;
   }>({
+    statistikJabatan: false,
     dashboardJabatan: false,
     kewangan: false,
     chat: false,
@@ -589,271 +591,308 @@ export const JabatanPage: React.FC = () => {
             </div>
           </div>
         </div>
-
-        {/* KPI Ringkas Jabatan · Dikelompokkan Mengikut Warna Font */}
-        <div className="pt-4 border-t border-slate-800 space-y-4">
-          {/* Kumpulan 1: Pegawai (Warna Font Hijau) */}
-          <div className="space-y-2">
-            <span className="text-[10px] font-bold uppercase tracking-widest text-emerald-400/90 block">
-              Ringkasan Pegawai Jabatan (Klik kad untuk perincian)
-            </span>
-            <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
-              <button
-                type="button"
-                onClick={() =>
-                  setOfficerDrillModal({
-                    title: `Jumlah Pegawai Keseluruhan · ${selectedJabatan}`,
-                    subtitle: `${jabatanOfficers.length} pegawai (${filterTahun === 'SEMUA' ? 'Semua Tahun' : `Tahun ${filterTahun}`})`,
-                    officers: jabatanAllOfficerDetails,
-                  })
-                }
-                className="text-left bg-slate-800/80 border border-emerald-500/30 hover:border-emerald-400 hover:bg-slate-800 rounded-xl p-3 transition-colors cursor-pointer"
-              >
-                <span className="text-[10px] font-bold uppercase text-slate-400 block">
-                  Jumlah Pegawai Keseluruhan
-                </span>
-                <span className="text-lg font-black text-emerald-400 tabular-nums mt-0.5 block">
-                  {jabatanOfficers.length}
-                </span>
-              </button>
-              <button
-                type="button"
-                onClick={() =>
-                  setOfficerDrillModal({
-                    title: `Pegawai (Pengurus) · ${selectedJabatan}`,
-                    subtitle: `${jabatanRoleOfficerCounts.pengurus} pegawai (${filterTahun === 'SEMUA' ? 'Semua Tahun' : `Tahun ${filterTahun}`})`,
-                    officers: jabatanRoleOfficerDetails.pengurus,
-                  })
-                }
-                className="text-left bg-slate-800/80 border border-emerald-500/30 hover:border-emerald-400 hover:bg-slate-800 rounded-xl p-3 transition-colors cursor-pointer"
-              >
-                <span className="text-[10px] font-bold uppercase text-slate-400 block">
-                  Bil. Pegawai (Pengurus)
-                </span>
-                <span className="text-lg font-black text-emerald-400 tabular-nums mt-0.5 block">
-                  {jabatanRoleOfficerCounts.pengurus}
-                </span>
-              </button>
-              <button
-                type="button"
-                onClick={() =>
-                  setOfficerDrillModal({
-                    title: `Pegawai (Pengurus Bersama) · ${selectedJabatan}`,
-                    subtitle: `${jabatanRoleOfficerCounts.pengurusBersama} pegawai (${filterTahun === 'SEMUA' ? 'Semua Tahun' : `Tahun ${filterTahun}`})`,
-                    officers: jabatanRoleOfficerDetails.pengurusBersama,
-                  })
-                }
-                className="text-left bg-slate-800/80 border border-emerald-500/30 hover:border-emerald-400 hover:bg-slate-800 rounded-xl p-3 transition-colors cursor-pointer"
-              >
-                <span className="text-[10px] font-bold uppercase text-slate-400 block">
-                  Bil. Pegawai (Pengurus Bersama)
-                </span>
-                <span className="text-lg font-black text-emerald-400 tabular-nums mt-0.5 block">
-                  {jabatanRoleOfficerCounts.pengurusBersama}
-                </span>
-              </button>
-              <button
-                type="button"
-                onClick={() =>
-                  setOfficerDrillModal({
-                    title: `Pegawai (Urus Setia) · ${selectedJabatan}`,
-                    subtitle: `${jabatanRoleOfficerCounts.urusSetia} pegawai (${filterTahun === 'SEMUA' ? 'Semua Tahun' : `Tahun ${filterTahun}`})`,
-                    officers: jabatanRoleOfficerDetails.urusSetia,
-                  })
-                }
-                className="text-left bg-slate-800/80 border border-emerald-500/30 hover:border-emerald-400 hover:bg-slate-800 rounded-xl p-3 transition-colors cursor-pointer"
-              >
-                <span className="text-[10px] font-bold uppercase text-slate-400 block">
-                  Bil. Pegawai (Urus Setia)
-                </span>
-                <span className="text-lg font-black text-emerald-400 tabular-nums mt-0.5 block">
-                  {jabatanRoleOfficerCounts.urusSetia}
-                </span>
-              </button>
-            </div>
-          </div>
-
-          {/* Kumpulan 2: Program (Warna Font Putih) */}
-          <div className="space-y-2">
-            <span className="text-[10px] font-bold uppercase tracking-widest text-slate-300 block">
-              Ringkasan Status Program Jabatan
-            </span>
-            <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-3">
-              <button
-                type="button"
-                onClick={() =>
-                  setDrillModal({
-                    title: `Jumlah Program Jabatan · ${selectedJabatan}`,
-                    subtitle: `${jabatanStatusKpis.total} program (${filterTahun === 'SEMUA' ? 'Semua Tahun' : `Tahun ${filterTahun}`})`,
-                    items: jabatanPrograms,
-                  })
-                }
-                className="text-left bg-slate-800/80 border border-slate-600/80 hover:border-white/60 rounded-xl p-3 transition-colors cursor-pointer"
-              >
-                <span className="text-[10px] font-bold uppercase text-slate-400 block">
-                  Jumlah Program Jabatan
-                </span>
-                <span className="text-lg font-black text-white tabular-nums mt-0.5 block">
-                  {jabatanStatusKpis.total}
-                </span>
-              </button>
-              <button
-                type="button"
-                onClick={() =>
-                  setDrillModal({
-                    title: `Program Selesai · ${selectedJabatan}`,
-                    subtitle: `${jabatanStatusKpis.selesai} program`,
-                    items: jabatanPrograms.filter((p) => (p.statusProgram || '').trim().toUpperCase() === 'SELESAI'),
-                  })
-                }
-                className="text-left bg-slate-800/80 border border-slate-600/80 hover:border-white/60 rounded-xl p-3 transition-colors cursor-pointer"
-              >
-                <span className="text-[10px] font-bold uppercase text-slate-400 block">
-                  Program Selesai
-                </span>
-                <span className="text-lg font-black text-white tabular-nums mt-0.5 block">
-                  {jabatanStatusKpis.selesai}
-                </span>
-              </button>
-              <button
-                type="button"
-                onClick={() =>
-                  setDrillModal({
-                    title: `Program Tanggung · ${selectedJabatan}`,
-                    subtitle: `${jabatanStatusKpis.tanggung} program`,
-                    items: jabatanPrograms.filter((p) => (p.statusProgram || '').trim().toUpperCase() === 'TANGGUNG'),
-                  })
-                }
-                className="text-left bg-slate-800/80 border border-slate-600/80 hover:border-white/60 rounded-xl p-3 transition-colors cursor-pointer"
-              >
-                <span className="text-[10px] font-bold uppercase text-slate-400 block">
-                  Program Tanggung
-                </span>
-                <span className="text-lg font-black text-white tabular-nums mt-0.5 block">
-                  {jabatanStatusKpis.tanggung}
-                </span>
-              </button>
-              <button
-                type="button"
-                onClick={() =>
-                  setDrillModal({
-                    title: `Program Dalam Tindakan · ${selectedJabatan}`,
-                    subtitle: `${jabatanStatusKpis.dalamTindakan} program`,
-                    items: jabatanPrograms.filter((p) => (p.statusProgram || '').trim().toUpperCase() === 'DALAM TINDAKAN'),
-                  })
-                }
-                className="text-left bg-slate-800/80 border border-slate-600/80 hover:border-white/60 rounded-xl p-3 transition-colors cursor-pointer"
-              >
-                <span className="text-[10px] font-bold uppercase text-slate-400 block">
-                  Program Dalam Tindakan
-                </span>
-                <span className="text-lg font-black text-white tabular-nums mt-0.5 block">
-                  {jabatanStatusKpis.dalamTindakan}
-                </span>
-              </button>
-              <button
-                type="button"
-                onClick={() =>
-                  setDrillModal({
-                    title: `Program Belum Ambil Tindakan · ${selectedJabatan}`,
-                    subtitle: `${jabatanStatusKpis.belum} program`,
-                    items: jabatanPrograms.filter((p) => {
-                      const st = (p.statusProgram || '').trim().toUpperCase();
-                      return !['SELESAI', 'TANGGUNG', 'DALAM TINDAKAN', 'BATAL'].includes(st);
-                    }),
-                  })
-                }
-                className="text-left bg-slate-800/80 border border-slate-600/80 hover:border-white/60 rounded-xl p-3 transition-colors cursor-pointer"
-              >
-                <span className="text-[10px] font-bold uppercase text-slate-400 block">
-                  Program Belum Ambil Tindakan
-                </span>
-                <span className="text-lg font-black text-white tabular-nums mt-0.5 block">
-                  {jabatanStatusKpis.belum}
-                </span>
-              </button>
-              <button
-                type="button"
-                onClick={() =>
-                  setDrillModal({
-                    title: `Program Batal · ${selectedJabatan}`,
-                    subtitle: `${jabatanStatusKpis.batal} program`,
-                    items: jabatanPrograms.filter((p) => (p.statusProgram || '').trim().toUpperCase() === 'BATAL'),
-                  })
-                }
-                className="text-left bg-slate-800/80 border border-slate-600/80 hover:border-white/60 rounded-xl p-3 transition-colors cursor-pointer"
-              >
-                <span className="text-[10px] font-bold uppercase text-slate-400 block">
-                  Program Batal
-                </span>
-                <span className="text-lg font-black text-white tabular-nums mt-0.5 block">
-                  {jabatanStatusKpis.batal}
-                </span>
-              </button>
-            </div>
-          </div>
-
-          {/* Kumpulan 3: Kewangan Jabatan (Warna Font Kuning) */}
-          <div className="space-y-2">
-            <span className="text-[10px] font-bold uppercase tracking-widest text-amber-300/90 block">
-              Ringkasan Kewangan Jabatan
-            </span>
-            <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-3">
-              <div className="bg-slate-800/80 border border-amber-400/30 rounded-xl p-3">
-                <span className="text-[10px] font-bold uppercase text-slate-400 block">
-                  Peruntukan Diluluskan
-                </span>
-                <span className="text-sm font-black text-amber-300 font-mono tabular-nums mt-1 block whitespace-nowrap">
-                  {formatRMWithPrefix(jabatanSummary.diluluskan.total)}
-                </span>
-              </div>
-              <div className="bg-slate-800/80 border border-amber-400/30 rounded-xl p-3">
-                <span className="text-[10px] font-bold uppercase text-slate-400 block">
-                  Peruntukan Diagihkan
-                </span>
-                <span className="text-sm font-black text-amber-300 font-mono tabular-nums mt-1 block whitespace-nowrap">
-                  {formatRMWithPrefix(jabatanSummary.diagihkan.total)}
-                </span>
-              </div>
-              <div className="bg-slate-800/80 border border-amber-400/30 rounded-xl p-3">
-                <span className="text-[10px] font-bold uppercase text-slate-400 block">
-                  Belanja Sebenar
-                </span>
-                <span className="text-sm font-black text-amber-300 font-mono tabular-nums mt-1 block whitespace-nowrap">
-                  {formatRMWithPrefix(jabatanSummary.belanjaSebenar.total)}
-                </span>
-              </div>
-              <div className="bg-slate-800/80 border border-amber-400/30 rounded-xl p-3">
-                <span className="text-[10px] font-bold uppercase text-slate-400 block">
-                  Peruntukan Ditarik
-                </span>
-                <span className="text-sm font-black text-amber-300 font-mono tabular-nums mt-1 block whitespace-nowrap">
-                  {formatRMWithPrefix(jabatanSummary.ditarik.total)}
-                </span>
-              </div>
-              <div className="bg-slate-800/80 border border-amber-400/30 rounded-xl p-3">
-                <span className="text-[10px] font-bold uppercase text-slate-400 block">
-                  Baki Terkini
-                </span>
-                <span className="text-sm font-black text-amber-300 font-mono tabular-nums mt-1 block whitespace-nowrap">
-                  {formatRMWithPrefix(jabatanSummary.jumlahBakiTerkini.total)}
-                </span>
-              </div>
-              <div className="bg-slate-800/80 border border-amber-400/30 rounded-xl p-3">
-                <span className="text-[10px] font-bold uppercase text-slate-400 block">
-                  Penjimatan
-                </span>
-                <span className="text-sm font-black text-amber-300 font-mono tabular-nums mt-1 block whitespace-nowrap">
-                  {formatRMWithPrefix(jabatanSummary.bakiPenjimatan.total)}
-                </span>
-              </div>
-            </div>
-          </div>
-        </div>
       </section>
 
       {/* ================================================================= */}
-      {/* DASHBOARD JABATAN (DEFAULT PAPAR)                                 */}
+      {/* 2. RINGKASAN STATISTIK JABATAN                                    */}
+      {/* ================================================================= */}
+      <section className="bg-white border border-slate-200 rounded-2xl shadow-xs overflow-hidden">
+        <button
+          type="button"
+          onClick={() => toggleSection('statistikJabatan')}
+          className="w-full px-6 py-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3 text-left hover:bg-slate-50/80 transition-colors cursor-pointer"
+        >
+          <div>
+            <span className="text-[11px] font-bold uppercase tracking-wider text-teal-700">
+              2. Ringkasan Statistik Jabatan
+            </span>
+            <h3 className="text-base font-bold text-slate-900 mt-0.5 uppercase">
+              RINGKASAN STATISTIK JABATAN ({selectedJabatan || '-'})
+            </h3>
+            <p className="text-[11px] text-slate-500 mt-0.5">
+              Ringkasan pegawai jabatan, status program dan kewangan jabatan.
+            </p>
+          </div>
+          <div className="flex items-center gap-3 shrink-0 self-end sm:self-center">
+            <span className="text-xs font-bold text-slate-600 tabular-nums">
+              {jabatanOfficers.length} Pegawai · {jabatanStatusKpis.total} Program
+            </span>
+            <span className="inline-flex items-center gap-1 px-2.5 py-1.5 text-xs font-bold text-slate-700 bg-slate-100 border border-slate-200 rounded-lg whitespace-nowrap">
+              <span>{expandedSections.statistikJabatan ? 'Sembunyi' : 'Papar'}</span>
+              {expandedSections.statistikJabatan ? (
+                <ChevronUp className="w-3.5 h-3.5" />
+              ) : (
+                <ChevronDown className="w-3.5 h-3.5" />
+              )}
+            </span>
+          </div>
+        </button>
+
+        {expandedSections.statistikJabatan && (
+          <div className="px-6 pb-6 pt-4 border-t border-slate-100 space-y-5">
+            {/* Kumpulan 1: Pegawai */}
+            <div className="space-y-2">
+              <span className="text-[10px] font-bold uppercase tracking-widest text-emerald-700 block">
+                Ringkasan Pegawai Jabatan (Klik kad untuk perincian)
+              </span>
+              <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
+                <button
+                  type="button"
+                  onClick={() =>
+                    setOfficerDrillModal({
+                      title: `Jumlah Pegawai Keseluruhan · ${selectedJabatan}`,
+                      subtitle: `${jabatanOfficers.length} pegawai (${filterTahun === 'SEMUA' ? 'Semua Tahun' : `Tahun ${filterTahun}`})`,
+                      officers: jabatanAllOfficerDetails,
+                    })
+                  }
+                  className="text-left bg-emerald-50/60 border border-emerald-200 hover:border-emerald-400 hover:bg-emerald-50 rounded-xl p-3 transition-colors cursor-pointer"
+                >
+                  <span className="text-[10px] font-bold uppercase text-slate-500 block">
+                    Jumlah Pegawai Keseluruhan
+                  </span>
+                  <span className="text-lg font-black text-emerald-700 tabular-nums mt-0.5 block">
+                    {jabatanOfficers.length}
+                  </span>
+                </button>
+                <button
+                  type="button"
+                  onClick={() =>
+                    setOfficerDrillModal({
+                      title: `Pegawai (Pengurus) · ${selectedJabatan}`,
+                      subtitle: `${jabatanRoleOfficerCounts.pengurus} pegawai (${filterTahun === 'SEMUA' ? 'Semua Tahun' : `Tahun ${filterTahun}`})`,
+                      officers: jabatanRoleOfficerDetails.pengurus,
+                    })
+                  }
+                  className="text-left bg-emerald-50/60 border border-emerald-200 hover:border-emerald-400 hover:bg-emerald-50 rounded-xl p-3 transition-colors cursor-pointer"
+                >
+                  <span className="text-[10px] font-bold uppercase text-slate-500 block">
+                    Bil. Pegawai (Pengurus)
+                  </span>
+                  <span className="text-lg font-black text-emerald-700 tabular-nums mt-0.5 block">
+                    {jabatanRoleOfficerCounts.pengurus}
+                  </span>
+                </button>
+                <button
+                  type="button"
+                  onClick={() =>
+                    setOfficerDrillModal({
+                      title: `Pegawai (Pengurus Bersama) · ${selectedJabatan}`,
+                      subtitle: `${jabatanRoleOfficerCounts.pengurusBersama} pegawai (${filterTahun === 'SEMUA' ? 'Semua Tahun' : `Tahun ${filterTahun}`})`,
+                      officers: jabatanRoleOfficerDetails.pengurusBersama,
+                    })
+                  }
+                  className="text-left bg-emerald-50/60 border border-emerald-200 hover:border-emerald-400 hover:bg-emerald-50 rounded-xl p-3 transition-colors cursor-pointer"
+                >
+                  <span className="text-[10px] font-bold uppercase text-slate-500 block">
+                    Bil. Pegawai (Pengurus Bersama)
+                  </span>
+                  <span className="text-lg font-black text-emerald-700 tabular-nums mt-0.5 block">
+                    {jabatanRoleOfficerCounts.pengurusBersama}
+                  </span>
+                </button>
+                <button
+                  type="button"
+                  onClick={() =>
+                    setOfficerDrillModal({
+                      title: `Pegawai (Urus Setia) · ${selectedJabatan}`,
+                      subtitle: `${jabatanRoleOfficerCounts.urusSetia} pegawai (${filterTahun === 'SEMUA' ? 'Semua Tahun' : `Tahun ${filterTahun}`})`,
+                      officers: jabatanRoleOfficerDetails.urusSetia,
+                    })
+                  }
+                  className="text-left bg-emerald-50/60 border border-emerald-200 hover:border-emerald-400 hover:bg-emerald-50 rounded-xl p-3 transition-colors cursor-pointer"
+                >
+                  <span className="text-[10px] font-bold uppercase text-slate-500 block">
+                    Bil. Pegawai (Urus Setia)
+                  </span>
+                  <span className="text-lg font-black text-emerald-700 tabular-nums mt-0.5 block">
+                    {jabatanRoleOfficerCounts.urusSetia}
+                  </span>
+                </button>
+              </div>
+            </div>
+
+            {/* Kumpulan 2: Program */}
+            <div className="space-y-2">
+              <span className="text-[10px] font-bold uppercase tracking-widest text-slate-700 block">
+                Ringkasan Status Program Jabatan (Klik kad untuk senarai program)
+              </span>
+              <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-3">
+                <button
+                  type="button"
+                  onClick={() =>
+                    setDrillModal({
+                      title: `Jumlah Program Jabatan · ${selectedJabatan}`,
+                      subtitle: `${jabatanStatusKpis.total} program (${filterTahun === 'SEMUA' ? 'Semua Tahun' : `Tahun ${filterTahun}`})`,
+                      items: jabatanPrograms,
+                    })
+                  }
+                  className="text-left bg-slate-50 border border-slate-200 hover:border-blue-400 hover:bg-blue-50/30 rounded-xl p-3 transition-colors cursor-pointer"
+                >
+                  <span className="text-[10px] font-bold uppercase text-slate-500 block">
+                    Jumlah Program Jabatan
+                  </span>
+                  <span className="text-lg font-black text-slate-900 tabular-nums mt-0.5 block">
+                    {jabatanStatusKpis.total}
+                  </span>
+                </button>
+                <button
+                  type="button"
+                  onClick={() =>
+                    setDrillModal({
+                      title: `Program Selesai · ${selectedJabatan}`,
+                      subtitle: `${jabatanStatusKpis.selesai} program`,
+                      items: jabatanPrograms.filter((p) => (p.statusProgram || '').trim().toUpperCase() === 'SELESAI'),
+                    })
+                  }
+                  className="text-left bg-slate-50 border border-slate-200 hover:border-blue-400 hover:bg-blue-50/30 rounded-xl p-3 transition-colors cursor-pointer"
+                >
+                  <span className="text-[10px] font-bold uppercase text-slate-500 block">
+                    Program Selesai
+                  </span>
+                  <span className="text-lg font-black text-slate-900 tabular-nums mt-0.5 block">
+                    {jabatanStatusKpis.selesai}
+                  </span>
+                </button>
+                <button
+                  type="button"
+                  onClick={() =>
+                    setDrillModal({
+                      title: `Program Tanggung · ${selectedJabatan}`,
+                      subtitle: `${jabatanStatusKpis.tanggung} program`,
+                      items: jabatanPrograms.filter((p) => (p.statusProgram || '').trim().toUpperCase() === 'TANGGUNG'),
+                    })
+                  }
+                  className="text-left bg-slate-50 border border-slate-200 hover:border-blue-400 hover:bg-blue-50/30 rounded-xl p-3 transition-colors cursor-pointer"
+                >
+                  <span className="text-[10px] font-bold uppercase text-slate-500 block">
+                    Program Tanggung
+                  </span>
+                  <span className="text-lg font-black text-slate-900 tabular-nums mt-0.5 block">
+                    {jabatanStatusKpis.tanggung}
+                  </span>
+                </button>
+                <button
+                  type="button"
+                  onClick={() =>
+                    setDrillModal({
+                      title: `Program Dalam Tindakan · ${selectedJabatan}`,
+                      subtitle: `${jabatanStatusKpis.dalamTindakan} program`,
+                      items: jabatanPrograms.filter((p) => (p.statusProgram || '').trim().toUpperCase() === 'DALAM TINDAKAN'),
+                    })
+                  }
+                  className="text-left bg-slate-50 border border-slate-200 hover:border-blue-400 hover:bg-blue-50/30 rounded-xl p-3 transition-colors cursor-pointer"
+                >
+                  <span className="text-[10px] font-bold uppercase text-slate-500 block">
+                    Program Dalam Tindakan
+                  </span>
+                  <span className="text-lg font-black text-slate-900 tabular-nums mt-0.5 block">
+                    {jabatanStatusKpis.dalamTindakan}
+                  </span>
+                </button>
+                <button
+                  type="button"
+                  onClick={() =>
+                    setDrillModal({
+                      title: `Program Belum Ambil Tindakan · ${selectedJabatan}`,
+                      subtitle: `${jabatanStatusKpis.belum} program`,
+                      items: jabatanPrograms.filter((p) => {
+                        const st = (p.statusProgram || '').trim().toUpperCase();
+                        return !['SELESAI', 'TANGGUNG', 'DALAM TINDAKAN', 'BATAL'].includes(st);
+                      }),
+                    })
+                  }
+                  className="text-left bg-slate-50 border border-slate-200 hover:border-blue-400 hover:bg-blue-50/30 rounded-xl p-3 transition-colors cursor-pointer"
+                >
+                  <span className="text-[10px] font-bold uppercase text-slate-500 block">
+                    Program Belum Ambil Tindakan
+                  </span>
+                  <span className="text-lg font-black text-slate-900 tabular-nums mt-0.5 block">
+                    {jabatanStatusKpis.belum}
+                  </span>
+                </button>
+                <button
+                  type="button"
+                  onClick={() =>
+                    setDrillModal({
+                      title: `Program Batal · ${selectedJabatan}`,
+                      subtitle: `${jabatanStatusKpis.batal} program`,
+                      items: jabatanPrograms.filter((p) => (p.statusProgram || '').trim().toUpperCase() === 'BATAL'),
+                    })
+                  }
+                  className="text-left bg-slate-50 border border-slate-200 hover:border-blue-400 hover:bg-blue-50/30 rounded-xl p-3 transition-colors cursor-pointer"
+                >
+                  <span className="text-[10px] font-bold uppercase text-slate-500 block">
+                    Program Batal
+                  </span>
+                  <span className="text-lg font-black text-slate-900 tabular-nums mt-0.5 block">
+                    {jabatanStatusKpis.batal}
+                  </span>
+                </button>
+              </div>
+            </div>
+
+            {/* Kumpulan 3: Kewangan Jabatan */}
+            <div className="space-y-2">
+              <span className="text-[10px] font-bold uppercase tracking-widest text-amber-700 block">
+                Ringkasan Kewangan Jabatan
+              </span>
+              <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-3">
+                <div className="bg-amber-50/60 border border-amber-200 rounded-xl p-3">
+                  <span className="text-[10px] font-bold uppercase text-slate-500 block">
+                    Peruntukan Diluluskan
+                  </span>
+                  <span className="text-sm font-black text-amber-800 font-mono tabular-nums mt-1 block whitespace-nowrap">
+                    {formatRMWithPrefix(jabatanSummary.diluluskan.total)}
+                  </span>
+                </div>
+                <div className="bg-amber-50/60 border border-amber-200 rounded-xl p-3">
+                  <span className="text-[10px] font-bold uppercase text-slate-500 block">
+                    Peruntukan Diagihkan
+                  </span>
+                  <span className="text-sm font-black text-amber-800 font-mono tabular-nums mt-1 block whitespace-nowrap">
+                    {formatRMWithPrefix(jabatanSummary.diagihkan.total)}
+                  </span>
+                </div>
+                <div className="bg-amber-50/60 border border-amber-200 rounded-xl p-3">
+                  <span className="text-[10px] font-bold uppercase text-slate-500 block">
+                    Belanja Sebenar
+                  </span>
+                  <span className="text-sm font-black text-amber-800 font-mono tabular-nums mt-1 block whitespace-nowrap">
+                    {formatRMWithPrefix(jabatanSummary.belanjaSebenar.total)}
+                  </span>
+                </div>
+                <div className="bg-amber-50/60 border border-amber-200 rounded-xl p-3">
+                  <span className="text-[10px] font-bold uppercase text-slate-500 block">
+                    Peruntukan Ditarik
+                  </span>
+                  <span className="text-sm font-black text-amber-800 font-mono tabular-nums mt-1 block whitespace-nowrap">
+                    {formatRMWithPrefix(jabatanSummary.ditarik.total)}
+                  </span>
+                </div>
+                <div className="bg-amber-50/60 border border-amber-200 rounded-xl p-3">
+                  <span className="text-[10px] font-bold uppercase text-slate-500 block">
+                    Baki Terkini
+                  </span>
+                  <span className="text-sm font-black text-amber-800 font-mono tabular-nums mt-1 block whitespace-nowrap">
+                    {formatRMWithPrefix(jabatanSummary.jumlahBakiTerkini.total)}
+                  </span>
+                </div>
+                <div className="bg-amber-50/60 border border-amber-200 rounded-xl p-3">
+                  <span className="text-[10px] font-bold uppercase text-slate-500 block">
+                    Penjimatan
+                  </span>
+                  <span className="text-sm font-black text-amber-800 font-mono tabular-nums mt-1 block whitespace-nowrap">
+                    {formatRMWithPrefix(jabatanSummary.bakiPenjimatan.total)}
+                  </span>
+                </div>
+              </div>
+            </div>
+          </div>
+        )}
+      </section>
+
+      {/* ================================================================= */}
+      {/* 3. DASHBOARD JABATAN                                              */}
       {/* ================================================================= */}
       <DashboardJabatanSection
         selectedJabatan={selectedJabatan}
@@ -879,7 +918,7 @@ export const JabatanPage: React.FC = () => {
         >
           <div>
             <span className="text-[11px] font-bold uppercase tracking-wider text-teal-700">
-              3. Kewangan Jabatan · Pecahan Objek Sebagai (OS)
+              4. Kewangan Jabatan · Pecahan Objek Sebagai (OS)
             </span>
             <h3 className="text-base font-bold text-slate-900 mt-0.5 flex items-center gap-2">
               <Wallet className="w-4 h-4 text-teal-600" />
@@ -1187,7 +1226,7 @@ export const JabatanPage: React.FC = () => {
       {canUsePusatJabatanChat && (
         <PusatJabatanChatSection
           mode="jabatan"
-          sectionNumber="4."
+          sectionNumber="5."
           isExpanded={expandedSections.chat}
           onToggleExpand={() => toggleSection('chat')}
           title={`Komunikasi Baki, Penarikan & Pemulangan dengan Ketua Pusat (${parentPusat})`}
@@ -1217,7 +1256,7 @@ export const JabatanPage: React.FC = () => {
         >
           <div>
             <span className="text-[11px] font-bold uppercase tracking-wider text-indigo-700">
-              {canUsePusatJabatanChat ? '5.' : '4.'} Visualisasi &amp; Infografik Pegawai
+              {canUsePusatJabatanChat ? '6.' : '5.'} Visualisasi &amp; Infografik Pegawai
             </span>
             <h3 className="text-base font-bold text-slate-900 mt-0.5">
               Kad Infografik Prestasi &amp; Beban Tugas Setiap Pegawai

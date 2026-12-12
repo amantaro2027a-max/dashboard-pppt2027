@@ -908,7 +908,7 @@ export const PusatPage: React.FC = () => {
 
         {expandedSections.statistikPusat && (
           <div className="px-6 pb-6 pt-4 border-t border-slate-100 space-y-5">
-            {/* Kumpulan 1: Jabatan & Pegawai (Klik untuk Perincian) */}
+            {/* Kumpulan 1: Jabatan & Pegawai (Hijau) */}
             <div className="space-y-2">
               <span className="text-[10px] font-bold uppercase tracking-widest text-emerald-700 block">
                 Ringkasan Jabatan &amp; Pegawai Pusat (Klik kad untuk perincian)
@@ -923,12 +923,12 @@ export const PusatPage: React.FC = () => {
                       items: jabatanMetricsList,
                     })
                   }
-                  className="text-left bg-emerald-50/60 border border-emerald-200 hover:border-emerald-400 hover:bg-emerald-50 rounded-xl p-3 transition-colors cursor-pointer"
+                  className="group text-left bg-emerald-100/80 border border-emerald-300 hover:bg-emerald-200 hover:border-emerald-800 hover:ring-1 hover:ring-emerald-800 rounded-xl p-3 transition-all cursor-pointer"
                 >
-                  <span className="text-[10px] font-bold uppercase text-slate-500 block">
+                  <span className="text-[10px] font-bold uppercase text-emerald-900/80 group-hover:text-emerald-950 block">
                     Jumlah Jabatan
                   </span>
-                  <span className="text-lg font-black text-emerald-700 tabular-nums mt-0.5 block">
+                  <span className="text-lg font-black text-emerald-700 group-hover:text-emerald-950 tabular-nums mt-0.5 block">
                     {jabatansUnderPusat.length}
                   </span>
                 </button>
@@ -941,12 +941,12 @@ export const PusatPage: React.FC = () => {
                       officers: pusatAllOfficerDetails,
                     })
                   }
-                  className="text-left bg-emerald-50/60 border border-emerald-200 hover:border-emerald-400 hover:bg-emerald-50 rounded-xl p-3 transition-colors cursor-pointer"
+                  className="group text-left bg-emerald-100/80 border border-emerald-300 hover:bg-emerald-200 hover:border-emerald-800 hover:ring-1 hover:ring-emerald-800 rounded-xl p-3 transition-all cursor-pointer"
                 >
-                  <span className="text-[10px] font-bold uppercase text-slate-500 block">
+                  <span className="text-[10px] font-bold uppercase text-emerald-900/80 group-hover:text-emerald-950 block">
                     Jumlah Pegawai Keseluruhan
                   </span>
-                  <span className="text-lg font-black text-emerald-700 tabular-nums mt-0.5 block">
+                  <span className="text-lg font-black text-emerald-700 group-hover:text-emerald-950 tabular-nums mt-0.5 block">
                     {pusatOfficers.length}
                   </span>
                 </button>
@@ -959,12 +959,12 @@ export const PusatPage: React.FC = () => {
                       officers: pusatRoleOfficerDetails.pengurus,
                     })
                   }
-                  className="text-left bg-emerald-50/60 border border-emerald-200 hover:border-emerald-400 hover:bg-emerald-50 rounded-xl p-3 transition-colors cursor-pointer"
+                  className="group text-left bg-emerald-100/80 border border-emerald-300 hover:bg-emerald-200 hover:border-emerald-800 hover:ring-1 hover:ring-emerald-800 rounded-xl p-3 transition-all cursor-pointer"
                 >
-                  <span className="text-[10px] font-bold uppercase text-slate-500 block">
+                  <span className="text-[10px] font-bold uppercase text-emerald-900/80 group-hover:text-emerald-950 block">
                     Bil. Pegawai (Pengurus)
                   </span>
-                  <span className="text-lg font-black text-emerald-700 tabular-nums mt-0.5 block">
+                  <span className="text-lg font-black text-emerald-700 group-hover:text-emerald-950 tabular-nums mt-0.5 block">
                     {pusatRoleOfficerCounts.pengurus}
                   </span>
                 </button>
@@ -977,12 +977,12 @@ export const PusatPage: React.FC = () => {
                       officers: pusatRoleOfficerDetails.pengurusBersama,
                     })
                   }
-                  className="text-left bg-emerald-50/60 border border-emerald-200 hover:border-emerald-400 hover:bg-emerald-50 rounded-xl p-3 transition-colors cursor-pointer"
+                  className="group text-left bg-emerald-100/80 border border-emerald-300 hover:bg-emerald-200 hover:border-emerald-800 hover:ring-1 hover:ring-emerald-800 rounded-xl p-3 transition-all cursor-pointer"
                 >
-                  <span className="text-[10px] font-bold uppercase text-slate-500 block">
+                  <span className="text-[10px] font-bold uppercase text-emerald-900/80 group-hover:text-emerald-950 block">
                     Bil. Pegawai (Pengurus Bersama)
                   </span>
-                  <span className="text-lg font-black text-emerald-700 tabular-nums mt-0.5 block">
+                  <span className="text-lg font-black text-emerald-700 group-hover:text-emerald-950 tabular-nums mt-0.5 block">
                     {pusatRoleOfficerCounts.pengurusBersama}
                   </span>
                 </button>
@@ -995,21 +995,21 @@ export const PusatPage: React.FC = () => {
                       officers: pusatRoleOfficerDetails.urusSetia,
                     })
                   }
-                  className="text-left bg-emerald-50/60 border border-emerald-200 hover:border-emerald-400 hover:bg-emerald-50 rounded-xl p-3 transition-colors cursor-pointer"
+                  className="group text-left bg-emerald-100/80 border border-emerald-300 hover:bg-emerald-200 hover:border-emerald-800 hover:ring-1 hover:ring-emerald-800 rounded-xl p-3 transition-all cursor-pointer"
                 >
-                  <span className="text-[10px] font-bold uppercase text-slate-500 block">
+                  <span className="text-[10px] font-bold uppercase text-emerald-900/80 group-hover:text-emerald-950 block">
                     Bil. Pegawai (Urus Setia)
                   </span>
-                  <span className="text-lg font-black text-emerald-700 tabular-nums mt-0.5 block">
+                  <span className="text-lg font-black text-emerald-700 group-hover:text-emerald-950 tabular-nums mt-0.5 block">
                     {pusatRoleOfficerCounts.urusSetia}
                   </span>
                 </button>
               </div>
             </div>
 
-            {/* Kumpulan 2: Program Pusat & Mengikut Jabatan */}
+            {/* Kumpulan 2: Program Pusat (Biru) & Mengikut Jabatan (Merah) */}
             <div className="space-y-2">
-              <span className="text-[10px] font-bold uppercase tracking-widest text-slate-700 block">
+              <span className="text-[10px] font-bold uppercase tracking-widest text-blue-700 block">
                 Ringkasan Program Pusat (Klik kad untuk senarai program)
               </span>
               <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-3">
@@ -1022,12 +1022,12 @@ export const PusatPage: React.FC = () => {
                       items: pusatPrograms,
                     })
                   }
-                  className="text-left bg-slate-50 border border-slate-200 hover:border-blue-400 hover:bg-blue-50/30 rounded-xl p-3 transition-colors cursor-pointer"
+                  className="group text-left bg-blue-100/80 border border-blue-300 hover:bg-blue-200 hover:border-blue-800 hover:ring-1 hover:ring-blue-800 rounded-xl p-3 transition-all cursor-pointer"
                 >
-                  <span className="text-[10px] font-bold uppercase text-slate-500 block">
+                  <span className="text-[10px] font-bold uppercase text-blue-900/80 group-hover:text-blue-950 block">
                     Jumlah Program Pusat
                   </span>
-                  <span className="text-lg font-black text-slate-900 tabular-nums mt-0.5 block">
+                  <span className="text-lg font-black text-blue-700 group-hover:text-blue-950 tabular-nums mt-0.5 block">
                     {pusatStatusKpis.total}
                   </span>
                 </button>
@@ -1040,12 +1040,12 @@ export const PusatPage: React.FC = () => {
                       items: pusatPrograms.filter((p) => (p.statusProgram || '').trim().toUpperCase() === 'SELESAI'),
                     })
                   }
-                  className="text-left bg-slate-50 border border-slate-200 hover:border-blue-400 hover:bg-blue-50/30 rounded-xl p-3 transition-colors cursor-pointer"
+                  className="group text-left bg-blue-100/80 border border-blue-300 hover:bg-blue-200 hover:border-blue-800 hover:ring-1 hover:ring-blue-800 rounded-xl p-3 transition-all cursor-pointer"
                 >
-                  <span className="text-[10px] font-bold uppercase text-slate-500 block">
+                  <span className="text-[10px] font-bold uppercase text-blue-900/80 group-hover:text-blue-950 block">
                     Program Selesai
                   </span>
-                  <span className="text-lg font-black text-slate-900 tabular-nums mt-0.5 block">
+                  <span className="text-lg font-black text-blue-700 group-hover:text-blue-950 tabular-nums mt-0.5 block">
                     {pusatStatusKpis.selesai}
                   </span>
                 </button>
@@ -1058,12 +1058,12 @@ export const PusatPage: React.FC = () => {
                       items: pusatPrograms.filter((p) => (p.statusProgram || '').trim().toUpperCase() === 'TANGGUNG'),
                     })
                   }
-                  className="text-left bg-slate-50 border border-slate-200 hover:border-blue-400 hover:bg-blue-50/30 rounded-xl p-3 transition-colors cursor-pointer"
+                  className="group text-left bg-blue-100/80 border border-blue-300 hover:bg-blue-200 hover:border-blue-800 hover:ring-1 hover:ring-blue-800 rounded-xl p-3 transition-all cursor-pointer"
                 >
-                  <span className="text-[10px] font-bold uppercase text-slate-500 block">
+                  <span className="text-[10px] font-bold uppercase text-blue-900/80 group-hover:text-blue-950 block">
                     Program Tanggung
                   </span>
-                  <span className="text-lg font-black text-slate-900 tabular-nums mt-0.5 block">
+                  <span className="text-lg font-black text-blue-700 group-hover:text-blue-950 tabular-nums mt-0.5 block">
                     {pusatStatusKpis.tanggung}
                   </span>
                 </button>
@@ -1076,12 +1076,12 @@ export const PusatPage: React.FC = () => {
                       items: pusatPrograms.filter((p) => (p.statusProgram || '').trim().toUpperCase() === 'DALAM TINDAKAN'),
                     })
                   }
-                  className="text-left bg-slate-50 border border-slate-200 hover:border-blue-400 hover:bg-blue-50/30 rounded-xl p-3 transition-colors cursor-pointer"
+                  className="group text-left bg-blue-100/80 border border-blue-300 hover:bg-blue-200 hover:border-blue-800 hover:ring-1 hover:ring-blue-800 rounded-xl p-3 transition-all cursor-pointer"
                 >
-                  <span className="text-[10px] font-bold uppercase text-slate-500 block">
+                  <span className="text-[10px] font-bold uppercase text-blue-900/80 group-hover:text-blue-950 block">
                     Program Dalam Tindakan
                   </span>
-                  <span className="text-lg font-black text-slate-900 tabular-nums mt-0.5 block">
+                  <span className="text-lg font-black text-blue-700 group-hover:text-blue-950 tabular-nums mt-0.5 block">
                     {pusatStatusKpis.dalamTindakan}
                   </span>
                 </button>
@@ -1097,12 +1097,12 @@ export const PusatPage: React.FC = () => {
                       }),
                     })
                   }
-                  className="text-left bg-slate-50 border border-slate-200 hover:border-blue-400 hover:bg-blue-50/30 rounded-xl p-3 transition-colors cursor-pointer"
+                  className="group text-left bg-blue-100/80 border border-blue-300 hover:bg-blue-200 hover:border-blue-800 hover:ring-1 hover:ring-blue-800 rounded-xl p-3 transition-all cursor-pointer"
                 >
-                  <span className="text-[10px] font-bold uppercase text-slate-500 block">
+                  <span className="text-[10px] font-bold uppercase text-blue-900/80 group-hover:text-blue-950 block">
                     Program Belum Ambil Tindakan
                   </span>
-                  <span className="text-lg font-black text-slate-900 tabular-nums mt-0.5 block">
+                  <span className="text-lg font-black text-blue-700 group-hover:text-blue-950 tabular-nums mt-0.5 block">
                     {pusatStatusKpis.belum}
                   </span>
                 </button>
@@ -1115,20 +1115,20 @@ export const PusatPage: React.FC = () => {
                       items: pusatPrograms.filter((p) => (p.statusProgram || '').trim().toUpperCase() === 'BATAL'),
                     })
                   }
-                  className="text-left bg-slate-50 border border-slate-200 hover:border-blue-400 hover:bg-blue-50/30 rounded-xl p-3 transition-colors cursor-pointer"
+                  className="group text-left bg-blue-100/80 border border-blue-300 hover:bg-blue-200 hover:border-blue-800 hover:ring-1 hover:ring-blue-800 rounded-xl p-3 transition-all cursor-pointer"
                 >
-                  <span className="text-[10px] font-bold uppercase text-slate-500 block">
+                  <span className="text-[10px] font-bold uppercase text-blue-900/80 group-hover:text-blue-950 block">
                     Program Batal
                   </span>
-                  <span className="text-lg font-black text-slate-900 tabular-nums mt-0.5 block">
+                  <span className="text-lg font-black text-blue-700 group-hover:text-blue-950 tabular-nums mt-0.5 block">
                     {pusatStatusKpis.batal}
                   </span>
                 </button>
               </div>
 
               {jabatanMetricsList.length > 0 && (
-                <div className="bg-slate-50 border border-slate-200 rounded-xl p-3 space-y-2">
-                  <span className="text-[10px] font-bold uppercase text-slate-500 block">
+                <div className="bg-rose-50/40 border border-rose-200 rounded-xl p-3 space-y-2">
+                  <span className="text-[10px] font-bold uppercase text-rose-800 block">
                     Jumlah Program ikut Jabatan
                   </span>
                   <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-2">
@@ -1143,12 +1143,12 @@ export const PusatPage: React.FC = () => {
                             items: jm.programs,
                           })
                         }
-                        className="flex items-center justify-between gap-2 px-3 py-2 rounded-lg bg-white border border-slate-200 hover:border-blue-400 text-left transition-colors cursor-pointer"
+                        className="group flex items-center justify-between gap-2 px-3 py-2 rounded-lg bg-rose-100/80 border border-rose-300 hover:bg-rose-200 hover:border-rose-800 hover:ring-1 hover:ring-rose-800 text-left transition-all cursor-pointer"
                       >
-                        <span className="text-[11px] font-semibold text-slate-800 uppercase truncate">
+                        <span className="text-[11px] font-semibold text-rose-900 group-hover:text-rose-950 uppercase truncate">
                           {jm.jabatan}
                         </span>
-                        <span className="text-sm font-black text-blue-800 font-mono tabular-nums shrink-0">
+                        <span className="text-sm font-black text-rose-700 group-hover:text-rose-950 font-mono tabular-nums shrink-0">
                           {jm.totalPrograms}
                         </span>
                       </button>
