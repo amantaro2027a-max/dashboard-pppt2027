@@ -38,7 +38,7 @@ jobs:
 
       - name: Build application
         run: |
-          npx vite build --base=/dashboard_pppt1/
+          npx vite build --base=/dashboard-pppt2027/
           cp dist/index.html dist/404.html
 
       - name: Setup Pages
