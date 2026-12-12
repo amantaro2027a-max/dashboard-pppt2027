@@ -786,6 +786,9 @@ export const DashboardBersepaduPage: React.FC = () => {
       <ExecutiveOverviewModule
         programs={uniqueFilteredPrograms}
         totalAllocationPeruntukanPage={totalAllocationPeruntukanPage}
+        filterTahun={filterTahun}
+        filterSumber={filterSumber}
+        targetPusats={scopeTargetPusats}
         onOpenDrillDown={handleOpenDrillDown}
         onViewProgramDetail={viewProgramDetail}
         isExpanded={moduleExpanded.m1}

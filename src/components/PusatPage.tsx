@@ -182,7 +182,6 @@ export const PusatPage: React.FC = () => {
     s2b: boolean;
     s2c: boolean;
     chat: boolean;
-    s4: boolean;
   }>({
     dashboardPusat: false,
     peruntukanPusat: false,
@@ -190,7 +189,6 @@ export const PusatPage: React.FC = () => {
     s2b: false,
     s2c: false,
     chat: false,
-    s4: false,
   });
 
   const toggleSection = (key: keyof typeof expandedSections) => {
@@ -2059,130 +2057,6 @@ export const PusatPage: React.FC = () => {
           canEdit={isSuperAdmin || pageMode === 'edit'}
         />
       )}
-
-      {/* ================================================================= */}
-      {/* VISUALISASI DAN INFOGRAFIK SETIAP JABATAN                         */}
-      {/* ================================================================= */}
-      <section className="bg-white border border-slate-200 rounded-2xl shadow-xs overflow-hidden">
-        <button
-          type="button"
-          onClick={() => toggleSection('s4')}
-          className="w-full px-6 py-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3 text-left hover:bg-slate-50/80 transition-colors cursor-pointer"
-        >
-          <div>
-            <span className="text-[11px] font-bold uppercase tracking-wider text-indigo-700">
-              {canUsePusatJabatanChat ? '8.' : '7.'} Visualisasi &amp; Infografik Jabatan
-            </span>
-            <h3 className="text-base font-bold text-slate-900 mt-0.5">
-              Kad Infografik Prestasi &amp; Kewangan Setiap Jabatan
-            </h3>
-          </div>
-          <span className="inline-flex items-center gap-1 px-2.5 py-1.5 text-xs font-bold text-slate-700 bg-slate-100 border border-slate-200 rounded-lg whitespace-nowrap shrink-0 self-end sm:self-center">
-            <span>{expandedSections.s4 ? 'Sembunyi' : 'Papar'}</span>
-            {expandedSections.s4 ? <ChevronUp className="w-3.5 h-3.5" /> : <ChevronDown className="w-3.5 h-3.5" />}
-          </span>
-        </button>
-
-        {expandedSections.s4 && (
-          <div className="px-6 pb-6 pt-4 border-t border-slate-100">
-
-        <div className="grid grid-cols-1 lg:grid-cols-2 gap-5">
-          {jabatanMetricsList.map((jm) => {
-            const tot = Math.max(1, jm.totalPrograms);
-            const pctSelesai = (jm.selesai / tot) * 100;
-            const pctDalam = (jm.dalamTindakan / tot) * 100;
-            const pctTanggung = (jm.tanggung / tot) * 100;
-            const pctBelum = (jm.belum / tot) * 100;
-            const pctBatal = (jm.batal / tot) * 100;
-
-            return (
-              <div
-                key={jm.jabatan}
-                className="border border-slate-200 rounded-xl p-5 bg-slate-50/50 space-y-4"
-              >
-                <div className="flex items-start justify-between gap-2">
-                  <div>
-                    <h4 className="text-sm font-black text-slate-900 uppercase">{jm.jabatan}</h4>
-                    <p className="text-[11px] text-slate-500 mt-0.5">
-                      {jm.pegawaiCount} Pegawai · {jm.totalPrograms} Program · {formatNumber(jm.peserta)} Peserta · {formatNumber(jm.hari)} Hari
-                    </p>
-                  </div>
-                  <div className="text-right shrink-0">
-                    <span className="text-[10px] font-bold uppercase text-slate-400 block">
-                      Kadar Selesai
-                    </span>
-                    <span className="text-base font-black text-emerald-700 tabular-nums">
-                      {jm.successRate}%
-                    </span>
-                  </div>
-                </div>
-
-                {/* Stacked Bar Status Program */}
-                <div className="space-y-1.5">
-                  <div className="flex items-center justify-between text-[11px] font-semibold text-slate-600">
-                    <span>Taburan Status Pelaksanaan Program</span>
-                    <span className="font-mono">{jm.totalPrograms} Program</span>
-                  </div>
-                  <div className="h-3.5 w-full bg-slate-200 rounded-full overflow-hidden flex">
-                    {jm.selesai > 0 && (
-                      <div style={{ width: `${pctSelesai}%` }} className="bg-emerald-500" title={`Selesai: ${jm.selesai}`} />
-                    )}
-                    {jm.dalamTindakan > 0 && (
-                      <div style={{ width: `${pctDalam}%` }} className="bg-blue-500" title={`Dalam Tindakan: ${jm.dalamTindakan}`} />
-                    )}
-                    {jm.tanggung > 0 && (
-                      <div style={{ width: `${pctTanggung}%` }} className="bg-amber-500" title={`Tanggung: ${jm.tanggung}`} />
-                    )}
-                    {jm.belum > 0 && (
-                      <div style={{ width: `${pctBelum}%` }} className="bg-slate-400" title={`Belum Tindakan: ${jm.belum}`} />
-                    )}
-                    {jm.batal > 0 && (
-                      <div style={{ width: `${pctBatal}%` }} className="bg-rose-500" title={`Batal: ${jm.batal}`} />
-                    )}
-                  </div>
-                  <div className="flex flex-wrap gap-x-3 gap-y-1 text-[10px] font-semibold text-slate-600 pt-0.5">
-                    <span className="inline-flex items-center gap-1"><span className="w-2 h-2 rounded-full bg-emerald-500" />Selesai: {jm.selesai}</span>
-                    <span className="inline-flex items-center gap-1"><span className="w-2 h-2 rounded-full bg-blue-500" />Dalam Tindakan: {jm.dalamTindakan}</span>
-                    <span className="inline-flex items-center gap-1"><span className="w-2 h-2 rounded-full bg-amber-500" />Tanggung: {jm.tanggung}</span>
-                    <span className="inline-flex items-center gap-1"><span className="w-2 h-2 rounded-full bg-slate-400" />Belum: {jm.belum}</span>
-                    <span className="inline-flex items-center gap-1"><span className="w-2 h-2 rounded-full bg-rose-500" />Batal: {jm.batal}</span>
-                  </div>
-                </div>
-
-                {/* Financial Utilization Infographic */}
-                <div className="bg-white border border-slate-200 rounded-lg p-3.5 space-y-2">
-                  <div className="flex items-center justify-between text-[11px] font-bold text-slate-700">
-                    <span>Penggunaan Peruntukan Kewangan</span>
-                    <span className="text-blue-700 font-mono">{jm.utilRate}% Dibelanjakan</span>
-                  </div>
-                  <div className="h-2.5 w-full bg-slate-100 rounded-full overflow-hidden">
-                    <div
-                      style={{ width: `${Math.min(100, jm.utilRate)}%` }}
-                      className="h-full bg-gradient-to-r from-blue-600 to-emerald-500 rounded-full"
-                    />
-                  </div>
-                  <div className="grid grid-cols-3 gap-2 pt-1 text-[11px]">
-                    <div>
-                      <span className="text-slate-400 block">Peruntukan Diagihkan</span>
-                      <strong className="font-mono text-slate-900">{formatRMWithPrefix(jm.peruntukan)}</strong>
-                    </div>
-                    <div>
-                      <span className="text-slate-400 block">Belanja</span>
-                      <strong className="font-mono text-emerald-700">{formatRMWithPrefix(jm.belanja)}</strong>
-                    </div>
-                    <div>
-                      <span className="text-slate-400 block">Penjimatan</span>
-                      <strong className="font-mono text-amber-700">{formatRMWithPrefix(jm.penjimatan)}</strong>
-                    </div>
-                  </div>
-                </div>
-              </div>
-            );
-          })}
-        </div>
-          </div>
-        )}
-      </section>
 
       {/* Drill-down Programs Modal */}
       {drillModal && (

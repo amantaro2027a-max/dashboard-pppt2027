@@ -21,6 +21,7 @@ import {
   ChevronUp,
   ZoomIn,
   Maximize2,
+  MapPin,
 } from 'lucide-react';
 import jsPDF from 'jspdf';
 import autoTable from 'jspdf-autotable';
@@ -30,6 +31,12 @@ import jataNegaraLogo from '../assets/jata_negara.png';
 type MakanKey = keyof BudgetRatesConfig['makanMinum'];
 type DobiKey = keyof BudgetRatesConfig['dobi'];
 type CalcMode = 'makanDobi' | 'hotel';
+type IabLocation =
+  | 'IAB Induk'
+  | 'IAB Cawangan Genting Highlands'
+  | 'IAB Cawangan Utara'
+  | 'IAB Cawangan Sarawak'
+  | 'IAB Cawangan Sabah';
 
 interface MakanInputRow {
   key: MakanKey;
@@ -53,13 +60,48 @@ const DEFAULT_MAKAN_INPUTS: Record<MakanKey, { peserta: number; bilHari: number 
 };
 
 const DEFAULT_DOBI_INPUTS: Record<DobiKey, number> = {
-  inapanIabi: 0,
+  inapanIabi: 30,
   bestari: 15,
   eksekutif: 15,
-  iabcu: 0,
-  iabcswk: 0,
-  iabcsbh: 0,
+  iabcu: 30,
+  iabcswk: 30,
+  iabcsbh: 30,
 };
+
+const IAB_LOCATIONS: Array<{
+  value: IabLocation;
+  label: string;
+  dobiKeys: DobiKey[];
+}> = [
+  { value: 'IAB Induk', label: 'IAB Induk', dobiKeys: ['inapanIabi'] },
+  {
+    value: 'IAB Cawangan Genting Highlands',
+    label: 'IAB Cawangan Genting Highlands',
+    dobiKeys: ['bestari', 'eksekutif'],
+  },
+  { value: 'IAB Cawangan Utara', label: 'IAB Cawangan Utara', dobiKeys: ['iabcu'] },
+  { value: 'IAB Cawangan Sarawak', label: 'IAB Cawangan Sarawak', dobiKeys: ['iabcswk'] },
+  { value: 'IAB Cawangan Sabah', label: 'IAB Cawangan Sabah', dobiKeys: ['iabcsbh'] },
+];
+
+const cloneDefaultMakanInputs = (): Record<MakanKey, { peserta: number; bilHari: number }> => ({
+  sarapan: { ...DEFAULT_MAKAN_INPUTS.sarapan },
+  minumPagi: { ...DEFAULT_MAKAN_INPUTS.minumPagi },
+  lunch: { ...DEFAULT_MAKAN_INPUTS.lunch },
+  minumPetang: { ...DEFAULT_MAKAN_INPUTS.minumPetang },
+  dinner: { ...DEFAULT_MAKAN_INPUTS.dinner },
+});
+
+const createDefaultMakanInputsByLocation = (): Record<
+  IabLocation,
+  Record<MakanKey, { peserta: number; bilHari: number }>
+> => ({
+  'IAB Induk': cloneDefaultMakanInputs(),
+  'IAB Cawangan Genting Highlands': cloneDefaultMakanInputs(),
+  'IAB Cawangan Utara': cloneDefaultMakanInputs(),
+  'IAB Cawangan Sarawak': cloneDefaultMakanInputs(),
+  'IAB Cawangan Sabah': cloneDefaultMakanInputs(),
+});
 
 const DEFAULT_HOTEL_INPUTS = {
   bajet: 17500,
@@ -122,6 +164,21 @@ export const PengiraanBajetPage: React.FC = () => {
 
   // Pilihan mod utama kalkulator (Makan Minum & Dobi ATAU Pakej Hotel)
   const [selectedMode, setSelectedMode] = useState<CalcMode>('makanDobi');
+  const [selectedIabLocation, setSelectedIabLocation] = useState<IabLocation>(() => {
+    try {
+      const saved = sessionStorage.getItem(STORAGE_LOCAL_CALC);
+      if (saved) {
+        const parsed = JSON.parse(saved);
+        if (
+          parsed?.selectedIabLocation &&
+          IAB_LOCATIONS.some((loc) => loc.value === parsed.selectedIabLocation)
+        ) {
+          return parsed.selectedIabLocation as IabLocation;
+        }
+      }
+    } catch {}
+    return 'IAB Induk';
+  });
 
   // Preview & Simpan modal state
   const [isPreviewOpen, setIsPreviewOpen] = useState(false);
@@ -137,9 +194,14 @@ export const PengiraanBajetPage: React.FC = () => {
   const [programJabatan, setProgramJabatan] = useState(() =>
     currentUser?.jabatan && currentUser.jabatan !== 'SEMUA JABATAN' ? currentUser.jabatan : ''
   );
+  const [programTempat, setProgramTempat] = useState<string>(() => selectedIabLocation.toUpperCase());
   const [isCustomJabatanMode, setIsCustomJabatanMode] = useState(false);
   const [isMobileMetaOpen, setIsMobileMetaOpen] = useState(false);
   const [previewZoomMode, setPreviewZoomMode] = useState<'fit' | 'readable'>('fit');
+
+  useEffect(() => {
+    setProgramTempat(selectedIabLocation.toUpperCase());
+  }, [selectedIabLocation]);
 
   // Responsive scaling for A4 Portrait preview sheet (794px x 1123px @ 96dpi)
   const previewContainerRef = useRef<HTMLDivElement>(null);
@@ -189,18 +251,58 @@ export const PengiraanBajetPage: React.FC = () => {
   }, [budgetRates]);
 
   // Yellow-cell inputs (editable by any user / pelawat / admin / super admin)
-  const [makanInputs, setMakanInputs] = useState<
-    Record<MakanKey, { peserta: number; bilHari: number }>
+  const [makanInputsByLocation, setMakanInputsByLocation] = useState<
+    Record<IabLocation, Record<MakanKey, { peserta: number; bilHari: number }>>
   >(() => {
+    const base = createDefaultMakanInputsByLocation();
     try {
       const saved = sessionStorage.getItem(STORAGE_LOCAL_CALC);
       if (saved) {
         const parsed = JSON.parse(saved);
-        if (parsed?.makanInputs) return { ...DEFAULT_MAKAN_INPUTS, ...parsed.makanInputs };
+        if (parsed?.makanInputsByLocation) {
+          IAB_LOCATIONS.forEach((loc) => {
+            if (parsed.makanInputsByLocation[loc.value]) {
+              base[loc.value] = {
+                ...cloneDefaultMakanInputs(),
+                ...parsed.makanInputsByLocation[loc.value],
+              };
+            }
+          });
+          return base;
+        }
+        if (parsed?.makanInputs) {
+          base['IAB Induk'] = { ...cloneDefaultMakanInputs(), ...parsed.makanInputs };
+          return base;
+        }
       }
     } catch {}
-    return DEFAULT_MAKAN_INPUTS;
+    return base;
   });
+
+  const activeMakanInputs = useMemo(
+    () => makanInputsByLocation[selectedIabLocation] || cloneDefaultMakanInputs(),
+    [makanInputsByLocation, selectedIabLocation]
+  );
+
+  const updateActiveMakanInput = (
+    key: MakanKey,
+    field: 'peserta' | 'bilHari',
+    value: number
+  ) => {
+    setMakanInputsByLocation((prev) => {
+      const currentLocInputs = prev[selectedIabLocation] || cloneDefaultMakanInputs();
+      return {
+        ...prev,
+        [selectedIabLocation]: {
+          ...currentLocInputs,
+          [key]: {
+            ...currentLocInputs[key],
+            [field]: value,
+          },
+        },
+      };
+    });
+  };
 
   const [dobiInputs, setDobiInputs] = useState<Record<DobiKey, number>>(() => {
     try {
@@ -234,10 +336,10 @@ export const PengiraanBajetPage: React.FC = () => {
     try {
       sessionStorage.setItem(
         STORAGE_LOCAL_CALC,
-        JSON.stringify({ makanInputs, dobiInputs, hotelInputs })
+        JSON.stringify({ selectedIabLocation, makanInputsByLocation, dobiInputs, hotelInputs })
       );
     } catch {}
-  }, [makanInputs, dobiInputs, hotelInputs]);
+  }, [selectedIabLocation, makanInputsByLocation, dobiInputs, hotelInputs]);
 
   const activeRates = isSuperAdmin ? rateDraft : budgetRates;
 
@@ -249,8 +351,13 @@ export const PengiraanBajetPage: React.FC = () => {
     );
   }, [isSuperAdmin, rateDraft, budgetRates]);
 
+  const activeIabConfig = useMemo(
+    () => IAB_LOCATIONS.find((loc) => loc.value === selectedIabLocation) || IAB_LOCATIONS[0],
+    [selectedIabLocation]
+  );
+
   // ------------------------------------------------------------------
-  // 1. PENGIRAAN BAJET MAKAN MINUM (KEKAL PENGIRAAN ASAL)
+  // 1. PENGIRAAN BAJET MAKAN MINUM (KEKAL PENGIRAAN ASAL, MENGIKUT LOKASI IAB)
   // ------------------------------------------------------------------
   const makanRows: Array<MakanInputRow & { rm: number; jumlah: number }> = useMemo(() => {
     const defs: Array<{ key: MakanKey; label: string }> = [
@@ -262,8 +369,8 @@ export const PengiraanBajetPage: React.FC = () => {
     ];
     return defs.map((d) => {
       const rm = Number(activeRates.makanMinum[d.key]) || 0;
-      const peserta = Number(makanInputs[d.key]?.peserta) || 0;
-      const bilHari = Number(makanInputs[d.key]?.bilHari) || 0;
+      const peserta = Number(activeMakanInputs[d.key]?.peserta) || 0;
+      const bilHari = Number(activeMakanInputs[d.key]?.bilHari) || 0;
       return {
         key: d.key,
         label: d.label,
@@ -273,7 +380,7 @@ export const PengiraanBajetPage: React.FC = () => {
         jumlah: rm * peserta * bilHari,
       };
     });
-  }, [activeRates, makanInputs]);
+  }, [activeRates, activeMakanInputs]);
 
   const makanSubtotal = useMemo(
     () => makanRows.reduce((sum, r) => sum + r.jumlah, 0),
@@ -285,7 +392,7 @@ export const PengiraanBajetPage: React.FC = () => {
   const makanTotalSst8 = makanSubtotal + makanSst8Add;
 
   // ------------------------------------------------------------------
-  // 2. PENGIRAAN DOBI (KEKAL PENGIRAAN ASAL)
+  // 2. PENGIRAAN DOBI (KEKAL PENGIRAAN ASAL, DITAPIS MENGIKUT LOKASI IAB)
   // ------------------------------------------------------------------
   const dobiRows: Array<DobiInputRow & { rm: number; jumlah: number }> = useMemo(() => {
     const defs: Array<{ key: DobiKey; label: string }> = [
@@ -296,18 +403,20 @@ export const PengiraanBajetPage: React.FC = () => {
       { key: 'iabcswk', label: 'IABCSWK' },
       { key: 'iabcsbh', label: 'IABCSBH' },
     ];
-    return defs.map((d) => {
-      const rm = Number(activeRates.dobi[d.key]) || 0;
-      const peserta = Number(dobiInputs[d.key]) || 0;
-      return {
-        key: d.key,
-        label: d.label,
-        rm,
-        peserta,
-        jumlah: rm * peserta,
-      };
-    });
-  }, [activeRates, dobiInputs]);
+    return defs
+      .filter((d) => activeIabConfig.dobiKeys.includes(d.key))
+      .map((d) => {
+        const rm = Number(activeRates.dobi[d.key]) || 0;
+        const peserta = Number(dobiInputs[d.key]) || 0;
+        return {
+          key: d.key,
+          label: d.label,
+          rm,
+          peserta,
+          jumlah: rm * peserta,
+        };
+      });
+  }, [activeRates, dobiInputs, activeIabConfig]);
 
   const dobiTotal = useMemo(
     () => dobiRows.reduce((sum, r) => sum + r.jumlah, 0),
@@ -429,8 +538,17 @@ export const PengiraanBajetPage: React.FC = () => {
 
   const handleResetYellowInputs = () => {
     if (selectedMode === 'makanDobi') {
-      setMakanInputs(DEFAULT_MAKAN_INPUTS);
-      setDobiInputs(DEFAULT_DOBI_INPUTS);
+      setMakanInputsByLocation((prev) => ({
+        ...prev,
+        [selectedIabLocation]: cloneDefaultMakanInputs(),
+      }));
+      setDobiInputs((prev) => {
+        const next = { ...prev };
+        activeIabConfig.dobiKeys.forEach((k) => {
+          next[k] = DEFAULT_DOBI_INPUTS[k];
+        });
+        return next;
+      });
     } else {
       setHotelInputs(DEFAULT_HOTEL_INPUTS);
     }
@@ -438,20 +556,22 @@ export const PengiraanBajetPage: React.FC = () => {
 
   const handleZeroYellowInputs = () => {
     if (selectedMode === 'makanDobi') {
-      setMakanInputs({
-        sarapan: { peserta: 0, bilHari: 0 },
-        minumPagi: { peserta: 0, bilHari: 0 },
-        lunch: { peserta: 0, bilHari: 0 },
-        minumPetang: { peserta: 0, bilHari: 0 },
-        dinner: { peserta: 0, bilHari: 0 },
-      });
-      setDobiInputs({
-        inapanIabi: 0,
-        bestari: 0,
-        eksekutif: 0,
-        iabcu: 0,
-        iabcswk: 0,
-        iabcsbh: 0,
+      setMakanInputsByLocation((prev) => ({
+        ...prev,
+        [selectedIabLocation]: {
+          sarapan: { peserta: 0, bilHari: 0 },
+          minumPagi: { peserta: 0, bilHari: 0 },
+          lunch: { peserta: 0, bilHari: 0 },
+          minumPetang: { peserta: 0, bilHari: 0 },
+          dinner: { peserta: 0, bilHari: 0 },
+        },
+      }));
+      setDobiInputs((prev) => {
+        const next = { ...prev };
+        activeIabConfig.dobiKeys.forEach((k) => {
+          next[k] = 0;
+        });
+        return next;
       });
     } else {
       setHotelInputs({
@@ -467,6 +587,9 @@ export const PengiraanBajetPage: React.FC = () => {
     if (!programJabatan && currentUser?.jabatan && currentUser.jabatan !== 'SEMUA JABATAN') {
       setProgramJabatan(currentUser.jabatan);
     }
+    if (!programTempat.trim()) {
+      setProgramTempat(selectedIabLocation.toUpperCase());
+    }
     setIsMobileMetaOpen(false);
     setPreviewZoomMode('fit');
     setIsPreviewOpen(true);
@@ -481,10 +604,12 @@ export const PengiraanBajetPage: React.FC = () => {
 
   const handleExportExcel = (targetMode: CalcMode) => {
     const wb = XLSX.utils.book_new();
+    const resolvedTempat = (programTempat.trim() || selectedIabLocation).toUpperCase();
     const metaRows: (string | number)[][] = [
       ['NAMA PROGRAM:', programRefTitle.trim() || '-'],
       ['TARIKH:', programDate.trim() || '-'],
       ['JABATAN:', programJabatan.trim() || '-'],
+      ['TEMPAT:', resolvedTempat],
       [],
     ];
 
@@ -697,6 +822,16 @@ export const PengiraanBajetPage: React.FC = () => {
               },
             },
             { content: (programJabatan.trim() || '-').toUpperCase() },
+          ],
+          [
+            {
+              content: 'TEMPAT',
+              styles: {
+                fillColor: [241, 245, 249] as [number, number, number],
+                fontStyle: 'bold' as const,
+              },
+            },
+            { content: (programTempat.trim() || selectedIabLocation).toUpperCase() },
           ],
         ],
         theme: 'grid',
@@ -1467,6 +1602,43 @@ export const PengiraanBajetPage: React.FC = () => {
           </div>
         </div>
 
+        {/* Filter Lokasi IAB (Dipaparkan apabila Makan Minum & Dobi dipilih) */}
+        {selectedMode === 'makanDobi' && (
+          <div className="pt-3 border-t border-slate-100 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+            <div className="flex flex-col sm:flex-row sm:items-center gap-2 sm:gap-3 w-full">
+              <label
+                htmlFor="filter-lokasi-iab"
+                className="text-xs font-bold text-slate-700 flex items-center gap-1.5 shrink-0"
+              >
+                <MapPin className="w-3.5 h-3.5 text-blue-600 shrink-0" />
+                <span>Sila pilih lokasi IAB:</span>
+              </label>
+              <select
+                id="filter-lokasi-iab"
+                value={selectedIabLocation}
+                onChange={(e) => setSelectedIabLocation(e.target.value as IabLocation)}
+                className="w-full sm:w-80 min-h-[42px] px-3 py-2 rounded-lg border border-blue-300 bg-blue-50/40 text-xs sm:text-sm font-bold text-slate-900 focus:outline-2 focus:outline-blue-600 cursor-pointer"
+              >
+                {IAB_LOCATIONS.map((loc) => (
+                  <option key={loc.value} value={loc.value}>
+                    {loc.label}
+                  </option>
+                ))}
+              </select>
+            </div>
+            <span className="text-[11px] font-semibold text-blue-700 bg-blue-50 border border-blue-200 px-2.5 py-1 rounded-md whitespace-nowrap self-start sm:self-center">
+              Inapan: {activeIabConfig.dobiKeys.map((k) => ({
+                inapanIabi: 'INAPAN IABI',
+                bestari: 'BESTARI (IABCGH)',
+                eksekutif: 'EKSEKUTIF (IABCGH)',
+                iabcu: 'IABCU',
+                iabcswk: 'IABCSWK',
+                iabcsbh: 'IABCSBH',
+              }[k])).join(', ')}
+            </span>
+          </div>
+        )}
+
         {/* Status Mod Pengisian & Kawalan Kadar RM */}
         <div className="pt-3 border-t border-slate-100 flex flex-col sm:flex-row sm:items-center justify-between gap-3 text-xs">
           <div className="flex flex-wrap items-center gap-x-4 gap-y-2 text-slate-600">
@@ -1589,13 +1761,18 @@ export const PengiraanBajetPage: React.FC = () => {
           <div className="grid grid-cols-1 xl:grid-cols-12 gap-5 items-start">
             {/* BAHAGIAN 1A: PENGIRAAN BAJET MAKAN MINUM */}
             <section className="xl:col-span-7 bg-white rounded-xl border border-slate-200 overflow-hidden">
-              <div className="px-4 sm:px-6 py-4 border-b border-slate-200 flex items-center justify-between gap-2">
+              <div className="px-4 sm:px-6 py-4 border-b border-slate-200 flex flex-wrap items-center justify-between gap-2">
                 <div>
-                  <h2 className="text-sm sm:text-base font-bold text-slate-900">
-                    Pengiraan Bajet Makan Minum
-                  </h2>
+                  <div className="flex items-center gap-2 flex-wrap">
+                    <h2 className="text-sm sm:text-base font-bold text-slate-900">
+                      Pengiraan Bajet Makan Minum
+                    </h2>
+                    <span className="text-[11px] font-bold px-2 py-0.5 rounded bg-blue-50 text-blue-800 border border-blue-200">
+                      {selectedIabLocation}
+                    </span>
+                  </div>
                   <p className="text-xs text-slate-500 mt-0.5">
-                    Kadar seunit RM × Peserta × Bilangan Hari
+                    Kadar seunit RM × Peserta × Bilangan Hari ({selectedIabLocation})
                   </p>
                 </div>
                 {budgetRates.updatedAt && (
@@ -1648,13 +1825,10 @@ export const PengiraanBajetPage: React.FC = () => {
                           inputMode="numeric"
                           min="0"
                           step="1"
-                          value={makanInputs[row.key].peserta}
+                          value={activeMakanInputs[row.key].peserta}
                           onChange={(e) => {
                             const v = Math.max(0, parseInt(e.target.value, 10) || 0);
-                            setMakanInputs((prev) => ({
-                              ...prev,
-                              [row.key]: { ...prev[row.key], peserta: v },
-                            }));
+                            updateActiveMakanInput(row.key, 'peserta', v);
                           }}
                           aria-label={`Peserta ${row.label}`}
                           className="w-full min-h-[44px] px-2.5 rounded-lg border border-amber-400 bg-[#fef08a] text-center text-base font-bold text-slate-900 focus:outline-2 focus:outline-slate-900 tabular-nums"
@@ -1670,13 +1844,10 @@ export const PengiraanBajetPage: React.FC = () => {
                           inputMode="numeric"
                           min="0"
                           step="1"
-                          value={makanInputs[row.key].bilHari}
+                          value={activeMakanInputs[row.key].bilHari}
                           onChange={(e) => {
                             const v = Math.max(0, parseInt(e.target.value, 10) || 0);
-                            setMakanInputs((prev) => ({
-                              ...prev,
-                              [row.key]: { ...prev[row.key], bilHari: v },
-                            }));
+                            updateActiveMakanInput(row.key, 'bilHari', v);
                           }}
                           aria-label={`Bil Hari ${row.label}`}
                           className="w-full min-h-[44px] px-2.5 rounded-lg border border-amber-400 bg-[#fef08a] text-center text-base font-bold text-slate-900 focus:outline-2 focus:outline-slate-900 tabular-nums"
@@ -1725,13 +1896,10 @@ export const PengiraanBajetPage: React.FC = () => {
                             type="number"
                             min="0"
                             step="1"
-                            value={makanInputs[row.key].peserta}
+                            value={activeMakanInputs[row.key].peserta}
                             onChange={(e) => {
                               const v = Math.max(0, parseInt(e.target.value, 10) || 0);
-                              setMakanInputs((prev) => ({
-                                ...prev,
-                                [row.key]: { ...prev[row.key], peserta: v },
-                              }));
+                              updateActiveMakanInput(row.key, 'peserta', v);
                             }}
                             aria-label={`Peserta ${row.label}`}
                             className="w-full h-10 px-2 rounded-lg border border-amber-400 bg-[#fef08a] text-center font-bold text-slate-900 focus:outline-2 focus:outline-slate-900 tabular-nums"
@@ -1742,13 +1910,10 @@ export const PengiraanBajetPage: React.FC = () => {
                             type="number"
                             min="0"
                             step="1"
-                            value={makanInputs[row.key].bilHari}
+                            value={activeMakanInputs[row.key].bilHari}
                             onChange={(e) => {
                               const v = Math.max(0, parseInt(e.target.value, 10) || 0);
-                              setMakanInputs((prev) => ({
-                                ...prev,
-                                [row.key]: { ...prev[row.key], bilHari: v },
-                              }));
+                              updateActiveMakanInput(row.key, 'bilHari', v);
                             }}
                             aria-label={`Bil Hari ${row.label}`}
                             className="w-full h-10 px-2 rounded-lg border border-amber-400 bg-[#fef08a] text-center font-bold text-slate-900 focus:outline-2 focus:outline-slate-900 tabular-nums"
@@ -1802,9 +1967,14 @@ export const PengiraanBajetPage: React.FC = () => {
             <div className="xl:col-span-5 space-y-5">
               <section className="bg-white rounded-xl border border-slate-200 overflow-hidden">
                 <div className="px-4 sm:px-6 py-4 border-b border-slate-200">
-                  <h2 className="text-sm sm:text-base font-bold text-slate-900">Pengiraan Dobi</h2>
+                  <div className="flex items-center justify-between gap-2 flex-wrap">
+                    <h2 className="text-sm sm:text-base font-bold text-slate-900">Pengiraan Dobi</h2>
+                    <span className="text-[11px] font-bold px-2 py-0.5 rounded bg-blue-50 text-blue-800 border border-blue-200">
+                      {selectedIabLocation}
+                    </span>
+                  </div>
                   <p className="text-xs text-slate-500 mt-0.5">
-                    Kadar seunit RM mengikut inapan × Bilangan Peserta
+                    Kadar seunit RM mengikut inapan ({selectedIabLocation}) × Bilangan Peserta
                   </p>
                 </div>
 
@@ -1929,10 +2099,13 @@ export const PengiraanBajetPage: React.FC = () => {
 
               {/* Ringkasan Jadual Jumlah Keseluruhan */}
               <section className="bg-white rounded-xl border border-slate-200 overflow-hidden">
-                <div className="px-4 sm:px-6 py-3.5 border-b border-slate-200">
+                <div className="px-4 sm:px-6 py-3.5 border-b border-slate-200 flex items-center justify-between gap-2 flex-wrap">
                   <h2 className="text-sm sm:text-base font-bold text-slate-900">
                     Jumlah Keseluruhan (Makan Minum + Dobi)
                   </h2>
+                  <span className="text-[11px] font-bold px-2 py-0.5 rounded bg-emerald-50 text-emerald-800 border border-emerald-200">
+                    {selectedIabLocation}
+                  </span>
                 </div>
                 <div className="divide-y divide-slate-200 text-xs sm:text-sm tabular-nums">
                   <div className="px-4 sm:px-6 py-2.5 bg-slate-50 grid grid-cols-4 gap-2 text-[11px] font-bold text-slate-500 uppercase">
@@ -2468,11 +2641,11 @@ export const PengiraanBajetPage: React.FC = () => {
                 </div>
               </div>
 
-              {/* Medan Tambahan: NAMA PROGRAM, TARIKH, JABATAN (Boleh lipat pada mobile) */}
+              {/* Medan Tambahan: NAMA PROGRAM, TARIKH, JABATAN, TEMPAT (Boleh lipat pada mobile) */}
               <div
                 className={`${
                   isMobileMetaOpen ? 'grid' : 'hidden sm:grid'
-                } grid-cols-1 sm:grid-cols-3 gap-2 sm:gap-2.5 pt-1 sm:pt-0`}
+                } grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-2 sm:gap-2.5 pt-1 sm:pt-0`}
               >
                 <div>
                   <label
@@ -2564,6 +2737,22 @@ export const PengiraanBajetPage: React.FC = () => {
                     </select>
                   )}
                 </div>
+                <div>
+                  <label
+                    htmlFor="preview-tempat"
+                    className="block text-[11px] font-bold text-slate-700 uppercase mb-1"
+                  >
+                    Tempat (Autofill Lokasi IAB)
+                  </label>
+                  <input
+                    id="preview-tempat"
+                    type="text"
+                    value={programTempat}
+                    onChange={(e) => setProgramTempat(e.target.value.toUpperCase())}
+                    placeholder="Contoh: IAB CAWANGAN UTARA"
+                    className="w-full min-h-[38px] px-3 py-1.5 rounded-lg border border-slate-300 bg-white text-xs font-medium text-slate-900 placeholder:text-slate-400 focus:outline-2 focus:outline-blue-600 uppercase"
+                  />
+                </div>
               </div>
             </div>
 
@@ -2636,6 +2825,14 @@ export const PengiraanBajetPage: React.FC = () => {
                           </td>
                           <td className="border border-slate-800 py-1 px-2.5 font-medium uppercase truncate">
                             {programJabatan.trim() || '-'}
+                          </td>
+                        </tr>
+                        <tr>
+                          <td className="border border-slate-800 bg-slate-100 font-bold py-1 px-2.5 uppercase">
+                            TEMPAT:
+                          </td>
+                          <td className="border border-slate-800 py-1 px-2.5 font-medium uppercase truncate">
+                            {(programTempat.trim() || selectedIabLocation).toUpperCase()}
                           </td>
                         </tr>
                       </tbody>

@@ -24,10 +24,14 @@ import {
 import { ProgramItem } from '../../types/program';
 import { formatNumber, formatRM } from '../../utils/formatters';
 import { getProgramFinanceAggregate } from '../../utils/financeCalculations';
+import { StatusPeruntukanKewangan } from '../StatusPeruntukanKewangan';
 
 interface ExecutiveOverviewModuleProps {
   programs: ProgramItem[];
   totalAllocationPeruntukanPage: number;
+  filterTahun?: string;
+  filterSumber?: string;
+  targetPusats?: string[] | null;
   onOpenDrillDown: (title: string, filteredList: ProgramItem[]) => void;
   onViewProgramDetail: (prog: ProgramItem) => void;
   isExpanded?: boolean;
@@ -37,6 +41,9 @@ interface ExecutiveOverviewModuleProps {
 export const ExecutiveOverviewModule: React.FC<ExecutiveOverviewModuleProps> = ({
   programs,
   totalAllocationPeruntukanPage,
+  filterTahun,
+  filterSumber,
+  targetPusats,
   onOpenDrillDown,
   onViewProgramDetail,
   isExpanded = true,
@@ -538,6 +545,15 @@ export const ExecutiveOverviewModule: React.FC<ExecutiveOverviewModuleProps> = (
           </div>
         </div>
       </div>
+
+      {/* STATUS PERUNTUKAN KEWANGAN */}
+      <StatusPeruntukanKewangan
+        programs={programs}
+        filterTahun={filterTahun}
+        filterSumber={filterSumber}
+        targetPusats={targetPusats}
+        className="mb-0"
+      />
 
       {/* B. EMPAT KAD UTAMA PAPAN PEMUKA */}
       <div className="grid grid-cols-1 md:grid-cols-2 gap-6">

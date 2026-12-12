@@ -10,7 +10,6 @@ import { FilterBar } from './components/FilterBar';
 import { FlashCardsGroup1 } from './components/FlashCardsGroup1';
 import { FlashCardsGroup2 } from './components/FlashCardsGroup2';
 import { DashboardCharts } from './components/DashboardCharts';
-import { StatusPeruntukanKewangan } from './components/StatusPeruntukanKewangan';
 import { ProgramCatalog } from './components/ProgramCatalog';
 import { AdminPage } from './components/AdminPage';
 import { PeruntukanPage } from './components/PeruntukanPage';
@@ -237,9 +236,6 @@ const DashboardContent: React.FC = () => {
 
                 {/* Prestasi Pelaksanaan Program */}
                 <FlashCardsGroup1 />
-
-                {/* STATUS PERUNTUKAN KEWANGAN (Group Baharu Latar Soft Green) */}
-                <StatusPeruntukanKewangan />
 
                 {/* Status Pelaksanaan Program */}
                 <FlashCardsGroup2 />

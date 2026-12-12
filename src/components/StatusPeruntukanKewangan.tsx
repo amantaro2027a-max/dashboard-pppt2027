@@ -6,6 +6,7 @@ import {
   getPeruntukanDiluluskanStats,
   getProgramFinanceAggregate,
 } from '../utils/financeCalculations';
+import { ProgramItem } from '../types/program';
 import {
   Wallet,
   ArrowDownLeft,
@@ -18,7 +19,21 @@ import {
   PieChart,
 } from 'lucide-react';
 
-export const StatusPeruntukanKewangan: React.FC = () => {
+interface StatusPeruntukanKewanganProps {
+  programs?: ProgramItem[];
+  filterTahun?: string;
+  filterSumber?: string;
+  targetPusats?: string[] | null;
+  className?: string;
+}
+
+export const StatusPeruntukanKewangan: React.FC<StatusPeruntukanKewanganProps> = ({
+  programs,
+  filterTahun,
+  filterSumber,
+  targetPusats: targetPusatsProp,
+  className = 'mb-8',
+}) => {
   const {
     fasaPeruntukanList,
     subwaranList,
@@ -29,21 +44,23 @@ export const StatusPeruntukanKewangan: React.FC = () => {
   } = useProgramContext();
 
   const targetPusats = useMemo(() => {
+    if (targetPusatsProp !== undefined) return targetPusatsProp;
     if (filters.pusat) return [filters.pusat];
     if (filterScope.isPusatRestricted && filterScope.allowedPusats.length > 0) {
       return filterScope.allowedPusats;
     }
     return null;
-  }, [filters.pusat, filterScope]);
+  }, [targetPusatsProp, filters.pusat, filterScope]);
+
+  const tahunFilter = (filterTahun !== undefined ? filterTahun : filters.tahun) || 'SEMUA';
+  const sumberFilter = (filterSumber !== undefined ? filterSumber : filters.sumberKewangan) || 'SEMUA';
+  const activePrograms = programs ?? filteredPrograms ?? [];
 
   // Pengiraan tepat mengikut arahan:
   // 1. Card PERUNTUKAN DILULUSKAN ambil data daripada Page PERUNTUKAN (mengikut tapisan tahun & Pusat)
   // 2. Card PERUNTUKAN DIBELANJAKAN ambil data daripada Page PERBELANJAAN (status: SELESAI & TANGGUNG)
   // 3. Card BAKI PERUNTUKAN = (PERUNTUKAN DILULUSKAN) - (PERUNTUKAN DIBELANJAKAN)
   const calc = useMemo(() => {
-    const tahunFilter = filters.tahun || 'SEMUA';
-    const sumberFilter = filters.sumberKewangan || 'SEMUA';
-
     // 1. Peruntukan Diluluskan daripada Page Peruntukan
     const diluluskanStats = getPeruntukanDiluluskanStats(
       fasaPeruntukanList || [],
@@ -59,7 +76,7 @@ export const StatusPeruntukanKewangan: React.FC = () => {
     const dKeseluruhan = diluluskanStats.overall.total;
 
     // 2. Peruntukan Dibelanjakan daripada Page Perbelanjaan (Status SELESAI & TANGGUNG)
-    const progFin = getProgramFinanceAggregate(filteredPrograms || [], false);
+    const progFin = getProgramFinanceAggregate(activePrograms, false);
     const b21 = progFin.belanja.os21000;
     const b24 = progFin.belanja.os24000;
     const b27 = progFin.belanja.os27000;
@@ -74,7 +91,7 @@ export const StatusPeruntukanKewangan: React.FC = () => {
       tahunFilter
     );
     scopedSubwaran.forEach((sub) => {
-      if (!filters.sumberKewangan || sub.sumberKewangan === filters.sumberKewangan) {
+      if (!sumberFilter || sumberFilter === 'SEMUA' || sub.sumberKewangan === sumberFilter) {
         s21 += Number(sub.os21000) || 0;
         s24 += Number(sub.os24000) || 0;
         s27 += Number(sub.os27000) || 0;
@@ -122,13 +139,13 @@ export const StatusPeruntukanKewangan: React.FC = () => {
 
       peratusBelanja,
     };
-  }, [fasaPeruntukanList, subwaranList, sumberKewanganList, filteredPrograms, filters, targetPusats]);
+  }, [fasaPeruntukanList, subwaranList, sumberKewanganList, activePrograms, tahunFilter, sumberFilter, targetPusats]);
 
   const financialStats = calc;
   const peratusBelanja = calc.peratusBelanja;
 
   return (
-    <div className="bg-emerald-50/70 border border-emerald-200/90 rounded-xl p-5 sm:p-6 mb-8 shadow-xs">
+    <div className={`bg-emerald-50/70 border border-emerald-200/90 rounded-xl p-5 sm:p-6 shadow-xs ${className}`}>
       {/* Group Header */}
       <div className="flex flex-col md:flex-row md:items-center justify-between gap-3 pb-4 mb-6 border-b border-emerald-200/70">
         <div>
@@ -140,7 +157,7 @@ export const StatusPeruntukanKewangan: React.FC = () => {
               STATUS PERUNTUKAN KEWANGAN
             </h2>
             <span className="text-[11px] font-bold px-2 py-0.5 rounded bg-emerald-100 text-emerald-800 border border-emerald-200">
-              {filters.tahun ? `Tahun ${filters.tahun}` : 'Semua Tahun'}
+              {tahunFilter && tahunFilter !== 'SEMUA' ? `Tahun ${tahunFilter}` : 'Semua Tahun'}
             </span>
           </div>
           <p className="text-xs text-emerald-800/80 mt-1">
