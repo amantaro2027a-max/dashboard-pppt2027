@@ -221,44 +221,116 @@ export interface UniqueRoleOfficerCounts {
   urusSetia: number;
 }
 
-export const countUniqueRoleOfficers = (
+export interface RoleOfficerDetail {
+  key: string;
+  id: string;
+  nama: string;
+  jawatan: string;
+  jabatan: string;
+  pusat: string;
+  programs: ProgramItem[];
+}
+
+export interface UniqueRoleOfficerDetails {
+  pengurus: RoleOfficerDetail[];
+  pengurusBersama: RoleOfficerDetail[];
+  urusSetia: RoleOfficerDetail[];
+}
+
+export const getUniqueRoleOfficerDetails = (
   scopedPrograms: ProgramItem[],
   allPegawaiList: Pegawai[]
-): UniqueRoleOfficerCounts => {
+): UniqueRoleOfficerDetails => {
   const uniquePrograms = deduplicateProgramsByCode(scopedPrograms);
-  const pengurusSet = new Set<string>();
-  const bersamaSet = new Set<string>();
-  const urusSetiaSet = new Set<string>();
+  const pengurusMap = new Map<string, RoleOfficerDetail>();
+  const bersamaMap = new Map<string, RoleOfficerDetail>();
+  const urusSetiaMap = new Map<string, RoleOfficerDetail>();
 
-  const resolvePersonKey = (idVal?: string, nameVal?: string): string | null => {
+  const addRoleEntry = (
+    targetMap: Map<string, RoleOfficerDetail>,
+    program: ProgramItem,
+    idVal?: string,
+    nameVal?: string
+  ) => {
     const idNorm = (idVal || '').trim().toUpperCase();
     const nmNorm = (nameVal || '').trim().toUpperCase();
     const cleanId = idNorm && idNorm !== '-' && idNorm !== 'TIDAK BERKENAAN' ? idNorm : '';
     const cleanNm = nmNorm && nmNorm !== '-' && nmNorm !== 'TIDAK BERKENAAN' ? nmNorm : '';
-    if (!cleanId && !cleanNm) return null;
+    if (!cleanId && !cleanNm) return;
 
     const matchedPg = allPegawaiList.find((pg) => matchesPegawaiOnField(pg, cleanId, cleanNm));
-    if (matchedPg) {
-      return `PG:${(matchedPg.id || matchedPg.nama).trim().toUpperCase()}`;
+    const key = matchedPg
+      ? `PG:${(matchedPg.id || matchedPg.nama).trim().toUpperCase()}`
+      : `RAW:${cleanNm || cleanId}`;
+
+    const existing = targetMap.get(key);
+    if (existing) {
+      const progKey = getProgramDedupeKey(program);
+      if (!existing.programs.some((ep) => getProgramDedupeKey(ep) === progKey)) {
+        existing.programs.push(program);
+      }
+      return;
     }
-    return `RAW:${cleanNm || cleanId}`;
+
+    targetMap.set(key, {
+      key,
+      id: matchedPg?.id || (idVal || '').trim() || '-',
+      nama: matchedPg?.nama || (nameVal || '').trim() || cleanId || '-',
+      jawatan: matchedPg?.jawatan || '-',
+      jabatan: matchedPg?.jabatan || program.jabatan || '-',
+      pusat: matchedPg?.pusat || program.pusat || '-',
+      programs: [program],
+    });
   };
 
   uniquePrograms.forEach((p) => {
-    const pKey = resolvePersonKey(p.pengurusId, p.pengurusNama);
-    if (pKey) pengurusSet.add(pKey);
-
-    const pbKey = resolvePersonKey(p.pengurusBersamaId, p.pengurusBersamaNama);
-    if (pbKey) bersamaSet.add(pbKey);
-
-    const usKey = resolvePersonKey(p.urusSetiaId, p.urusSetiaNama);
-    if (usKey) urusSetiaSet.add(usKey);
+    addRoleEntry(pengurusMap, p, p.pengurusId, p.pengurusNama);
+    addRoleEntry(bersamaMap, p, p.pengurusBersamaId, p.pengurusBersamaNama);
+    addRoleEntry(urusSetiaMap, p, p.urusSetiaId, p.urusSetiaNama);
   });
 
+  const sortEntries = (map: Map<string, RoleOfficerDetail>) =>
+    Array.from(map.values()).sort(
+      (a, b) => b.programs.length - a.programs.length || a.nama.localeCompare(b.nama)
+    );
+
   return {
-    pengurus: pengurusSet.size,
-    pengurusBersama: bersamaSet.size,
-    urusSetia: urusSetiaSet.size,
+    pengurus: sortEntries(pengurusMap),
+    pengurusBersama: sortEntries(bersamaMap),
+    urusSetia: sortEntries(urusSetiaMap),
+  };
+};
+
+export const buildOfficerDetailList = (
+  officers: Pegawai[],
+  scopedPrograms: ProgramItem[]
+): RoleOfficerDetail[] => {
+  const uniquePrograms = deduplicateProgramsByCode(scopedPrograms);
+  return officers
+    .map((pg) => {
+      const matched = uniquePrograms.filter((p) => getOfficerRolesInProgram(pg, p).length > 0);
+      return {
+        key: `PG:${(pg.id || pg.nama).trim().toUpperCase()}`,
+        id: pg.id || '-',
+        nama: pg.nama || '-',
+        jawatan: pg.jawatan || '-',
+        jabatan: pg.jabatan || '-',
+        pusat: pg.pusat || '-',
+        programs: matched,
+      };
+    })
+    .sort((a, b) => b.programs.length - a.programs.length || a.nama.localeCompare(b.nama));
+};
+
+export const countUniqueRoleOfficers = (
+  scopedPrograms: ProgramItem[],
+  allPegawaiList: Pegawai[]
+): UniqueRoleOfficerCounts => {
+  const details = getUniqueRoleOfficerDetails(scopedPrograms, allPegawaiList);
+  return {
+    pengurus: details.pengurus.length,
+    pengurusBersama: details.pengurusBersama.length,
+    urusSetia: details.urusSetia.length,
   };
 };
 

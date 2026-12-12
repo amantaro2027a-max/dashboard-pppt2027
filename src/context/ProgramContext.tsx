@@ -2065,6 +2065,14 @@ export const ProgramProvider: React.FC<{ children: React.ReactNode }> = ({ child
       return 'view';
     }
 
+    // Ketua Pusat & Ketua Jabatan dibenarkan akses Page Pegawai (Mod Paparan Sahaja / View Only)
+    if (
+      key === 'PEGAWAI' &&
+      (currentUser.levelId === 'KETUA_PUSAT' || currentUser.levelId === 'KETUA_JABATAN')
+    ) {
+      return 'view';
+    }
+
     // Strict RBAC governed by Page Admin Section 8 (8. KEBENARAN VIEW/PAPAR PAGE)
     if (currentUser.pageAccess) {
       if (Object.prototype.hasOwnProperty.call(currentUser.pageAccess, key)) {

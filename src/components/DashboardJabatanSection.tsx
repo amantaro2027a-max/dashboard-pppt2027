@@ -1,7 +1,6 @@
 import React, { useMemo } from 'react';
 import { Pegawai, ProgramItem } from '../types/program';
-import { formatRMWithPrefix, getStatusConfig } from '../utils/formatters';
-import { getProgramFinanceAggregate } from '../utils/financeCalculations';
+import { getStatusConfig } from '../utils/formatters';
 import {
   computeNearOrOverduePrograms,
   computeProgramStatusKpis,
@@ -17,7 +16,6 @@ import {
   Clock,
   Eye,
   LayoutDashboard,
-  Wallet,
 } from 'lucide-react';
 
 interface DashboardJabatanSectionProps {
@@ -33,13 +31,6 @@ interface DashboardJabatanSectionProps {
   onDrillDown: (title: string, subtitle: string, items: ProgramItem[]) => void;
 }
 
-const OS_KEYS = [
-  { key: 'os21000' as const, label: 'OS21000', desc: 'Perjalanan & Sara Hidup' },
-  { key: 'os24000' as const, label: 'OS24000', desc: 'Sewaan & Kemudahan' },
-  { key: 'os27000' as const, label: 'OS27000', desc: 'Bekalan & Bahan' },
-  { key: 'os29000' as const, label: 'OS29000', desc: 'Perkhidmatan Ikhtisas' },
-];
-
 export const DashboardJabatanSection: React.FC<DashboardJabatanSectionProps> = ({
   selectedJabatan,
   filterTahun,
@@ -51,11 +42,6 @@ export const DashboardJabatanSection: React.FC<DashboardJabatanSectionProps> = (
   onDrillDown,
 }) => {
   const statusKpis = useMemo(() => computeProgramStatusKpis(jabatanPrograms), [jabatanPrograms]);
-
-  const financeAgg = useMemo(
-    () => getProgramFinanceAggregate(jabatanPrograms, true),
-    [jabatanPrograms]
-  );
 
   const byMonth = useMemo(() => groupProgramsByMonth(jabatanPrograms), [jabatanPrograms]);
 
@@ -83,7 +69,7 @@ export const DashboardJabatanSection: React.FC<DashboardJabatanSectionProps> = (
             <span>DASHBOARD JABATAN ({selectedJabatan || '-'})</span>
           </h3>
           <p className="text-[11px] text-slate-500 mt-0.5">
-            Pecahan status &amp; peranan, peruntukan BK65 mengikut Kod OS, pemantauan tarikh dan kalendar jabatan.
+            Pecahan status &amp; peranan, pemantauan tarikh dan kalendar jabatan.
           </p>
         </div>
 
@@ -154,67 +140,6 @@ export const DashboardJabatanSection: React.FC<DashboardJabatanSectionProps> = (
                 );
               })}
             </div>
-          </div>
-
-          {/* 4. PERUNTUKAN KEWANGAN MENGIKUT KOD OS & PROGRAM (BK65) */}
-          <div className="bg-white border border-slate-200 rounded-xl p-5 space-y-5">
-            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 border-b border-slate-100 pb-3">
-              <div>
-                <span className="text-[10px] font-bold uppercase tracking-wider text-blue-900 block">
-                  Analisis Kewangan BK65 Program Jabatan
-                </span>
-                <h4 className="text-sm sm:text-base font-bold text-slate-900 flex items-center gap-2 mt-0.5">
-                  <Wallet className="w-4 h-4 text-blue-900" />
-                  <span>Peruntukan Kewangan Mengikut Objek Sebagai (OS) &amp; Program</span>
-                </h4>
-              </div>
-              <span className="text-[11px] font-mono text-slate-500">
-                Dikira secara automatik tanpa pengiraan berganda
-              </span>
-            </div>
-
-            {/* 5 Cards: OS21000, OS24000, OS27000, OS29000, Jumlah Keseluruhan Peruntukan */}
-            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-3">
-              {OS_KEYS.map((osItem) => {
-                const amt = financeAgg.diagihkan[osItem.key];
-                const share =
-                  financeAgg.diagihkan.total > 0
-                    ? Math.round((amt / financeAgg.diagihkan.total) * 100)
-                    : 0;
-                return (
-                  <div
-                    key={osItem.key}
-                    className="bg-slate-50 border border-slate-200 rounded-xl p-3.5 space-y-1"
-                  >
-                    <div className="flex items-center justify-between">
-                      <span className="text-xs font-black text-blue-900 font-mono">
-                        {osItem.label}
-                      </span>
-                      <span className="text-[10px] font-mono font-bold text-slate-500">
-                        {share}%
-                      </span>
-                    </div>
-                    <div className="text-base font-black text-slate-900 font-mono tabular-nums">
-                      {formatRMWithPrefix(amt)}
-                    </div>
-                    <div className="text-[10px] text-slate-500 truncate">{osItem.desc}</div>
-                  </div>
-                );
-              })}
-
-              <div className="bg-slate-900 text-white border border-slate-900 rounded-xl p-3.5 space-y-1">
-                <span className="text-[10px] font-bold uppercase tracking-wider text-slate-300 block">
-                  Jumlah Keseluruhan Peruntukan
-                </span>
-                <div className="text-base font-black text-white font-mono tabular-nums">
-                  {formatRMWithPrefix(financeAgg.diagihkan.total)}
-                </div>
-                <div className="text-[10px] text-slate-300">
-                  Belanja: {formatRMWithPrefix(financeAgg.belanja.total)}
-                </div>
-              </div>
-            </div>
-
           </div>
 
           {/* 5. PEMANTAUAN TARIKH PELAKSANAAN (HAMPIR ATAU MELEPASI TARIKH) */}

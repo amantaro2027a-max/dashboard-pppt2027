@@ -134,7 +134,7 @@ export const DashboardPusatSection: React.FC<DashboardPusatSectionProps> = ({
       >
         <div>
           <span className="text-[11px] font-bold uppercase tracking-wider text-blue-900">
-            2. Dashboard Pusat · Analitik, Kewangan BK65 &amp; Kalendar
+            3. Dashboard Pusat · Analitik, Kewangan BK65 &amp; Kalendar
           </span>
           <h3 className="text-base font-bold text-slate-900 mt-0.5 flex items-center gap-2">
             <Landmark className="w-4 h-4 text-blue-900" />

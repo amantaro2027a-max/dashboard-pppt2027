@@ -706,9 +706,18 @@ export const AdminPage: React.FC = () => {
     if (levelId === 'KETUA_JABATAN') {
       return {
         'PERINCIAN PROGRAM': 'edit',
-        'PEGAWAI': 'edit',
+        'PEGAWAI': 'view',
         'ANALISIS PEGAWAI': 'view',
         'JABATAN': 'edit',
+      };
+    }
+    if (levelId === 'KETUA_PUSAT') {
+      return {
+        'PERINCIAN PROGRAM': 'edit',
+        'PEGAWAI': 'view',
+        'ANALISIS PEGAWAI': 'view',
+        'PUSAT': 'edit',
+        'JABATAN': 'view',
       };
     }
     if (levelId === 'SUPER_ADMIN') {

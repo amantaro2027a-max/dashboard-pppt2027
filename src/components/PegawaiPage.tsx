@@ -138,11 +138,14 @@ export const PegawaiPage: React.FC = () => {
   const {
     programs,
     pegawaiList,
+    jabatanMap,
     statusProgramList,
     jenisProgramList,
     currentUser,
     isSuperAdmin,
     getPageAccessMode,
+    getAuthorizedPusatList,
+    getAuthorizedJabatanList,
     viewProgramDetail,
     setActiveTab,
     logActivity,
@@ -151,8 +154,168 @@ export const PegawaiPage: React.FC = () => {
   const pageMode = getPageAccessMode('PEGAWAI');
   const canAccess = Boolean(currentUser) && pageMode !== 'none';
 
-  // Super Admin optional preview selector; locked strictly to currentUser for all other roles
+  const isKetuaPusat = !isSuperAdmin && currentUser?.levelId === 'KETUA_PUSAT';
+  const isKetuaJabatan = !isSuperAdmin && currentUser?.levelId === 'KETUA_JABATAN';
+  const canFilterOfficers = isSuperAdmin || isKetuaPusat || isKetuaJabatan;
+
+  // Authorized officer list for Super Admin, Ketua Pusat (Pusat scope), and Ketua Jabatan (Jabatan scope)
+  const authorizedOfficersList = useMemo(() => {
+    if (!currentUser) return [];
+    const sortedAll = [...pegawaiList].sort((a, b) => a.nama.localeCompare(b.nama));
+    if (isSuperAdmin) return sortedAll;
+
+    if (isKetuaPusat) {
+      const authPusats = getAuthorizedPusatList()
+        .map((p) => p.trim().toUpperCase())
+        .filter((p) => p && p !== 'TIDAK BERKENAAN' && p !== 'SEMUA PUSAT');
+      const authPusatSet = new Set(authPusats);
+      const authJabSet = new Set<string>();
+      Object.entries(jabatanMap).forEach(([pus, jabs]) => {
+        if (authPusatSet.has(pus.trim().toUpperCase())) {
+          (jabs || []).forEach((j) => {
+            const jUp = (j || '').trim().toUpperCase();
+            if (jUp && jUp !== 'TIDAK BERKENAAN' && jUp !== 'SEMUA JABATAN') {
+              authJabSet.add(jUp);
+            }
+          });
+        }
+      });
+
+      const byId = new Map<string, Pegawai>();
+      sortedAll.forEach((pg) => {
+        const pgPus = (pg.pusat || '').trim().toUpperCase();
+        const pgJab = (pg.jabatan || '').trim().toUpperCase();
+        if (authPusatSet.has(pgPus) || authJabSet.has(pgJab)) {
+          byId.set(pg.id, pg);
+        }
+      });
+
+      // Also include officers leading/supporting programs under the Ketua Pusat's Pusats
+      programs.forEach((pr) => {
+        if (!authPusatSet.has((pr.pusat || '').trim().toUpperCase())) return;
+        sortedAll.forEach((pg) => {
+          if (byId.has(pg.id)) return;
+          const idUp = (pg.id || '').trim().toUpperCase();
+          const nmUp = (pg.nama || '').trim().toUpperCase();
+          const match =
+            (idUp &&
+              ((pr.pengurusId || '').trim().toUpperCase() === idUp ||
+                (pr.pengurusBersamaId || '').trim().toUpperCase() === idUp ||
+                (pr.urusSetiaId || '').trim().toUpperCase() === idUp)) ||
+            (nmUp &&
+              ((pr.pengurusNama || '').trim().toUpperCase() === nmUp ||
+                (pr.pengurusBersamaNama || '').trim().toUpperCase() === nmUp ||
+                (pr.urusSetiaNama || '').trim().toUpperCase() === nmUp));
+          if (match) byId.set(pg.id, pg);
+        });
+      });
+
+      return Array.from(byId.values()).sort((a, b) => a.nama.localeCompare(b.nama));
+    }
+
+    if (isKetuaJabatan) {
+      const authJabs = getAuthorizedJabatanList()
+        .map((j) => j.trim().toUpperCase())
+        .filter((j) => j && j !== 'TIDAK BERKENAAN' && j !== 'SEMUA JABATAN');
+      const authJabSet = new Set(authJabs);
+
+      const byId = new Map<string, Pegawai>();
+      sortedAll.forEach((pg) => {
+        if (authJabSet.has((pg.jabatan || '').trim().toUpperCase())) {
+          byId.set(pg.id, pg);
+        }
+      });
+
+      // Also include officers leading/supporting programs under the Ketua Jabatan's Jabatans
+      programs.forEach((pr) => {
+        if (!authJabSet.has((pr.jabatan || '').trim().toUpperCase())) return;
+        sortedAll.forEach((pg) => {
+          if (byId.has(pg.id)) return;
+          const idUp = (pg.id || '').trim().toUpperCase();
+          const nmUp = (pg.nama || '').trim().toUpperCase();
+          const match =
+            (idUp &&
+              ((pr.pengurusId || '').trim().toUpperCase() === idUp ||
+                (pr.pengurusBersamaId || '').trim().toUpperCase() === idUp ||
+                (pr.urusSetiaId || '').trim().toUpperCase() === idUp)) ||
+            (nmUp &&
+              ((pr.pengurusNama || '').trim().toUpperCase() === nmUp ||
+                (pr.pengurusBersamaNama || '').trim().toUpperCase() === nmUp ||
+                (pr.urusSetiaNama || '').trim().toUpperCase() === nmUp));
+          if (match) byId.set(pg.id, pg);
+        });
+      });
+
+      return Array.from(byId.values()).sort((a, b) => a.nama.localeCompare(b.nama));
+    }
+
+    return [];
+  }, [
+    currentUser,
+    pegawaiList,
+    jabatanMap,
+    programs,
+    isSuperAdmin,
+    isKetuaPusat,
+    isKetuaJabatan,
+    getAuthorizedPusatList,
+    getAuthorizedJabatanList,
+  ]);
+
+  // Selectable officer preview state (Super Admin, Ketua Pusat & Ketua Jabatan); locked strictly to SELF for regular officers
   const [adminViewOfficerId, setAdminViewOfficerId] = useState<string>('SELF');
+  const [officerNameFilter, setOfficerNameFilter] = useState<string>('');
+
+  const filteredAuthorizedOfficers = useMemo(() => {
+    const q = officerNameFilter.trim().toLowerCase();
+    if (!q) return authorizedOfficersList;
+    return authorizedOfficersList.filter(
+      (pg) =>
+        pg.nama.toLowerCase().includes(q) ||
+        pg.id.toLowerCase().includes(q) ||
+        (pg.jawatan || '').toLowerCase().includes(q)
+    );
+  }, [authorizedOfficersList, officerNameFilter]);
+
+  const selfMatchesAuthorizedOfficer = useMemo(() => {
+    if (!currentUser) return false;
+    if (isSuperAdmin) return true;
+    const uId = (currentUser.id || '').trim().toUpperCase();
+    const uName = (currentUser.name || '').trim().toUpperCase();
+    const uEmel = (currentUser.emel || '').trim().toUpperCase();
+    return authorizedOfficersList.some(
+      (pg) =>
+        (uId && (pg.id || '').trim().toUpperCase() === uId) ||
+        (uName && (pg.nama || '').trim().toUpperCase() === uName) ||
+        (uEmel && (pg.emel || '').trim().toUpperCase() === uEmel)
+    );
+  }, [currentUser, isSuperAdmin, authorizedOfficersList]);
+
+  React.useEffect(() => {
+    if (!canFilterOfficers) {
+      if (adminViewOfficerId !== 'SELF') setAdminViewOfficerId('SELF');
+      return;
+    }
+    if (isSuperAdmin) return;
+    const hasSelectedInAuthorized =
+      adminViewOfficerId !== 'SELF' &&
+      authorizedOfficersList.some((pg) => pg.id === adminViewOfficerId);
+    if (!hasSelectedInAuthorized) {
+      if (selfMatchesAuthorizedOfficer) {
+        setAdminViewOfficerId('SELF');
+      } else if (authorizedOfficersList.length > 0) {
+        setAdminViewOfficerId(authorizedOfficersList[0].id);
+      } else {
+        setAdminViewOfficerId('SELF');
+      }
+    }
+  }, [
+    canFilterOfficers,
+    isSuperAdmin,
+    adminViewOfficerId,
+    authorizedOfficersList,
+    selfMatchesAuthorizedOfficer,
+  ]);
 
   const [sidebarTab, setSidebarTab] = useState<PegawaiSidebarTab>('dashboard');
   const [filterTahun, setFilterTahun] = useState<string>('SEMUA');
@@ -179,8 +342,8 @@ export const PegawaiPage: React.FC = () => {
       };
     }
 
-    if (isSuperAdmin && adminViewOfficerId !== 'SELF') {
-      const targetPg = pegawaiList.find((pg) => pg.id === adminViewOfficerId) || null;
+    if (canFilterOfficers && adminViewOfficerId !== 'SELF') {
+      const targetPg = authorizedOfficersList.find((pg) => pg.id === adminViewOfficerId) || null;
       if (targetPg) {
         const ids = new Set<string>([(targetPg.id || '').trim().toUpperCase()].filter(Boolean));
         const names = new Set<string>([(targetPg.nama || '').trim().toUpperCase()].filter(Boolean));
@@ -198,8 +361,9 @@ export const PegawaiPage: React.FC = () => {
     const userNameUp = (currentUser.name || '').trim().toUpperCase();
     const userEmailUp = (currentUser.emel || '').trim().toUpperCase();
 
+    const poolForSelf = isSuperAdmin || !canFilterOfficers ? pegawaiList : authorizedOfficersList;
     const matchedPg =
-      pegawaiList.find((pg) => {
+      poolForSelf.find((pg) => {
         const pgId = (pg.id || '').trim().toUpperCase();
         const pgName = (pg.nama || '').trim().toUpperCase();
         const pgEmail = (pg.emel || '').trim().toUpperCase();
@@ -224,7 +388,7 @@ export const PegawaiPage: React.FC = () => {
       matchIds,
       matchNames,
     };
-  }, [currentUser, isSuperAdmin, adminViewOfficerId, pegawaiList]);
+  }, [currentUser, isSuperAdmin, canFilterOfficers, adminViewOfficerId, pegawaiList, authorizedOfficersList]);
 
   // Strict Record-Level RBAC Filtering + Deduplication by Kod Program preserving multiple roles
   const myScopedEntries: ScopedProgramEntry[] = useMemo(() => {
@@ -846,22 +1010,62 @@ export const PegawaiPage: React.FC = () => {
             </div>
           </div>
 
-          {isSuperAdmin && (
-            <div className="shrink-0">
-              <label className="block text-[10px] font-bold uppercase tracking-wider text-slate-400 mb-1">
-                Pratonton Pegawai (Super Admin Sahaja)
-              </label>
+          {canFilterOfficers && (
+            <div className="shrink-0 w-full lg:w-80 space-y-1.5 bg-slate-800/70 border border-slate-700/80 rounded-xl p-3">
+              <div className="flex items-center justify-between gap-2">
+                <label className="block text-[10px] font-bold uppercase tracking-wider text-sky-300">
+                  {isSuperAdmin
+                    ? 'Filter Nama Pegawai (Super Admin)'
+                    : isKetuaPusat
+                    ? 'Filter Nama Pegawai · Bawah Pusat (View Sahaja)'
+                    : 'Filter Nama Pegawai · Bawah Jabatan (View Sahaja)'}
+                </label>
+                <span className="text-[10px] font-mono text-slate-400">
+                  {filteredAuthorizedOfficers.length} / {authorizedOfficersList.length}
+                </span>
+              </div>
+              <div className="relative">
+                <Search className="w-3.5 h-3.5 text-slate-400 absolute left-2.5 top-1/2 -translate-y-1/2 pointer-events-none" />
+                <input
+                  type="text"
+                  value={officerNameFilter}
+                  onChange={(e) => {
+                    const val = e.target.value;
+                    setOfficerNameFilter(val);
+                    const q = val.trim().toLowerCase();
+                    if (q) {
+                      const firstMatch = authorizedOfficersList.find(
+                        (pg) =>
+                          pg.nama.toLowerCase().includes(q) ||
+                          pg.id.toLowerCase().includes(q) ||
+                          (pg.jawatan || '').toLowerCase().includes(q)
+                      );
+                      if (firstMatch) setAdminViewOfficerId(firstMatch.id);
+                    }
+                  }}
+                  placeholder="Cari nama atau ID pegawai..."
+                  className="w-full pl-8 pr-3 py-1.5 text-xs bg-slate-900/90 border border-slate-700 text-white placeholder-slate-400 rounded-lg focus:outline-none focus:ring-1 focus:ring-sky-400"
+                />
+              </div>
               <select
                 value={adminViewOfficerId}
                 onChange={(e) => setAdminViewOfficerId(e.target.value)}
-                className="px-3 py-2 text-xs font-bold bg-slate-800 border border-slate-700 text-white rounded-lg focus:outline-none focus:ring-1 focus:ring-sky-400 max-w-xs"
+                className="w-full px-2.5 py-2 text-xs font-bold bg-slate-900 border border-slate-700 text-white rounded-lg focus:outline-none focus:ring-1 focus:ring-sky-400"
               >
-                <option value="SELF">Akaun Saya ({currentUser?.name})</option>
-                {pegawaiList.map((pg) => (
-                  <option key={pg.id} value={pg.id}>
-                    {pg.id} — {pg.nama}
+                {(isSuperAdmin || selfMatchesAuthorizedOfficer) && (
+                  <option value="SELF">Akaun Saya ({currentUser?.name})</option>
+                )}
+                {filteredAuthorizedOfficers.length === 0 ? (
+                  <option value="" disabled>
+                    Tiada pegawai sepadan
                   </option>
-                ))}
+                ) : (
+                  filteredAuthorizedOfficers.map((pg) => (
+                    <option key={pg.id} value={pg.id}>
+                      {pg.nama} ({pg.id})
+                    </option>
+                  ))
+                )}
               </select>
             </div>
           )}

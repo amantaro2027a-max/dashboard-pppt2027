@@ -12,6 +12,9 @@ import {
 import {
   computeProgramStatusKpis,
   countUniqueRoleOfficers,
+  getUniqueRoleOfficerDetails,
+  buildOfficerDetailList,
+  RoleOfficerDetail,
 } from '../utils/dashboardAnalytics';
 import {
   Briefcase,
@@ -113,6 +116,12 @@ export const JabatanPage: React.FC = () => {
     title: string;
     subtitle?: string;
     items: ProgramItem[];
+  } | null>(null);
+
+  const [officerDrillModal, setOfficerDrillModal] = useState<{
+    title: string;
+    subtitle?: string;
+    officers: RoleOfficerDetail[];
   } | null>(null);
 
   const [pulangModal, setPulangModal] = useState<{
@@ -458,6 +467,16 @@ export const JabatanPage: React.FC = () => {
     [jabatanPrograms, pegawaiList]
   );
 
+  const jabatanRoleOfficerDetails = useMemo(
+    () => getUniqueRoleOfficerDetails(jabatanPrograms, pegawaiList),
+    [jabatanPrograms, pegawaiList]
+  );
+
+  const jabatanAllOfficerDetails = useMemo(
+    () => buildOfficerDetailList(jabatanOfficers, jabatanPrograms),
+    [jabatanOfficers, jabatanPrograms]
+  );
+
   if (!canAccess) {
     return (
       <div className="max-w-4xl mx-auto py-16 px-4">
@@ -576,41 +595,81 @@ export const JabatanPage: React.FC = () => {
           {/* Kumpulan 1: Pegawai (Warna Font Hijau) */}
           <div className="space-y-2">
             <span className="text-[10px] font-bold uppercase tracking-widest text-emerald-400/90 block">
-              Ringkasan Pegawai Jabatan
+              Ringkasan Pegawai Jabatan (Klik kad untuk perincian)
             </span>
             <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
-              <div className="bg-slate-800/80 border border-emerald-500/30 rounded-xl p-3">
+              <button
+                type="button"
+                onClick={() =>
+                  setOfficerDrillModal({
+                    title: `Jumlah Pegawai Keseluruhan · ${selectedJabatan}`,
+                    subtitle: `${jabatanOfficers.length} pegawai (${filterTahun === 'SEMUA' ? 'Semua Tahun' : `Tahun ${filterTahun}`})`,
+                    officers: jabatanAllOfficerDetails,
+                  })
+                }
+                className="text-left bg-slate-800/80 border border-emerald-500/30 hover:border-emerald-400 hover:bg-slate-800 rounded-xl p-3 transition-colors cursor-pointer"
+              >
                 <span className="text-[10px] font-bold uppercase text-slate-400 block">
                   Jumlah Pegawai Keseluruhan
                 </span>
                 <span className="text-lg font-black text-emerald-400 tabular-nums mt-0.5 block">
                   {jabatanOfficers.length}
                 </span>
-              </div>
-              <div className="bg-slate-800/80 border border-emerald-500/30 rounded-xl p-3">
+              </button>
+              <button
+                type="button"
+                onClick={() =>
+                  setOfficerDrillModal({
+                    title: `Pegawai (Pengurus) · ${selectedJabatan}`,
+                    subtitle: `${jabatanRoleOfficerCounts.pengurus} pegawai (${filterTahun === 'SEMUA' ? 'Semua Tahun' : `Tahun ${filterTahun}`})`,
+                    officers: jabatanRoleOfficerDetails.pengurus,
+                  })
+                }
+                className="text-left bg-slate-800/80 border border-emerald-500/30 hover:border-emerald-400 hover:bg-slate-800 rounded-xl p-3 transition-colors cursor-pointer"
+              >
                 <span className="text-[10px] font-bold uppercase text-slate-400 block">
                   Bil. Pegawai (Pengurus)
                 </span>
                 <span className="text-lg font-black text-emerald-400 tabular-nums mt-0.5 block">
                   {jabatanRoleOfficerCounts.pengurus}
                 </span>
-              </div>
-              <div className="bg-slate-800/80 border border-emerald-500/30 rounded-xl p-3">
+              </button>
+              <button
+                type="button"
+                onClick={() =>
+                  setOfficerDrillModal({
+                    title: `Pegawai (Pengurus Bersama) · ${selectedJabatan}`,
+                    subtitle: `${jabatanRoleOfficerCounts.pengurusBersama} pegawai (${filterTahun === 'SEMUA' ? 'Semua Tahun' : `Tahun ${filterTahun}`})`,
+                    officers: jabatanRoleOfficerDetails.pengurusBersama,
+                  })
+                }
+                className="text-left bg-slate-800/80 border border-emerald-500/30 hover:border-emerald-400 hover:bg-slate-800 rounded-xl p-3 transition-colors cursor-pointer"
+              >
                 <span className="text-[10px] font-bold uppercase text-slate-400 block">
                   Bil. Pegawai (Pengurus Bersama)
                 </span>
                 <span className="text-lg font-black text-emerald-400 tabular-nums mt-0.5 block">
                   {jabatanRoleOfficerCounts.pengurusBersama}
                 </span>
-              </div>
-              <div className="bg-slate-800/80 border border-emerald-500/30 rounded-xl p-3">
+              </button>
+              <button
+                type="button"
+                onClick={() =>
+                  setOfficerDrillModal({
+                    title: `Pegawai (Urus Setia) · ${selectedJabatan}`,
+                    subtitle: `${jabatanRoleOfficerCounts.urusSetia} pegawai (${filterTahun === 'SEMUA' ? 'Semua Tahun' : `Tahun ${filterTahun}`})`,
+                    officers: jabatanRoleOfficerDetails.urusSetia,
+                  })
+                }
+                className="text-left bg-slate-800/80 border border-emerald-500/30 hover:border-emerald-400 hover:bg-slate-800 rounded-xl p-3 transition-colors cursor-pointer"
+              >
                 <span className="text-[10px] font-bold uppercase text-slate-400 block">
                   Bil. Pegawai (Urus Setia)
                 </span>
                 <span className="text-lg font-black text-emerald-400 tabular-nums mt-0.5 block">
                   {jabatanRoleOfficerCounts.urusSetia}
                 </span>
-              </div>
+              </button>
             </div>
           </div>
 
@@ -1278,6 +1337,81 @@ export const JabatanPage: React.FC = () => {
       </section>
 
 
+
+      {/* Drill-down Officers Modal */}
+      {officerDrillModal && (
+        <div className="fixed inset-0 z-50 bg-slate-900/60 backdrop-blur-xs flex items-center justify-center p-4">
+          <div className="bg-white rounded-2xl shadow-2xl border border-slate-200 max-w-4xl w-full max-h-[85vh] flex flex-col overflow-hidden">
+            <div className="px-6 py-4 bg-slate-900 text-white flex items-center justify-between">
+              <div>
+                <h4 className="text-sm font-black uppercase tracking-wide">{officerDrillModal.title}</h4>
+                {officerDrillModal.subtitle && (
+                  <p className="text-xs text-slate-300 mt-0.5">{officerDrillModal.subtitle}</p>
+                )}
+              </div>
+              <button
+                type="button"
+                onClick={() => setOfficerDrillModal(null)}
+                className="p-1.5 text-slate-300 hover:text-white rounded-lg cursor-pointer"
+              >
+                <X className="w-5 h-5" />
+              </button>
+            </div>
+            <div className="p-5 overflow-y-auto space-y-2.5">
+              {officerDrillModal.officers.length === 0 ? (
+                <div className="py-10 text-center text-xs text-slate-400">
+                  Tiada pegawai direkodkan bagi kategori ini.
+                </div>
+              ) : (
+                officerDrillModal.officers.map((off, idx) => (
+                  <div
+                    key={off.key}
+                    className="p-3.5 border border-slate-200 rounded-xl bg-slate-50/50 hover:border-emerald-400 hover:bg-emerald-50/20 transition-all flex flex-col sm:flex-row sm:items-center justify-between gap-3"
+                  >
+                    <div className="min-w-0">
+                      <div className="flex flex-wrap items-center gap-2">
+                        <span className="text-[11px] font-mono font-bold text-slate-400">#{idx + 1}</span>
+                        <span className="text-[11px] font-mono font-bold px-2 py-0.5 rounded bg-slate-900 text-white">
+                          {off.id}
+                        </span>
+                        <span className="text-[10px] font-bold px-2 py-0.5 rounded bg-emerald-100 text-emerald-800 border border-emerald-200">
+                          {off.jawatan}
+                        </span>
+                      </div>
+                      <p className="text-xs font-black text-slate-900 uppercase mt-1">{off.nama}</p>
+                      <p className="text-[11px] text-slate-500 mt-0.5">
+                        {off.jabatan} · {off.pusat}
+                      </p>
+                    </div>
+                    <div className="flex items-center gap-2 shrink-0">
+                      <span className="text-xs font-mono font-bold text-slate-700 bg-white px-2.5 py-1 rounded-lg border border-slate-200">
+                        {off.programs.length} program
+                      </span>
+                      {off.programs.length > 0 && (
+                        <button
+                          type="button"
+                          onClick={() => {
+                            setOfficerDrillModal(null);
+                            setDrillModal({
+                              title: `Senarai Program · ${off.nama}`,
+                              subtitle: `${off.programs.length} program di bawah ${selectedJabatan}`,
+                              items: off.programs,
+                            });
+                          }}
+                          className="inline-flex items-center gap-1 px-3 py-1.5 text-[11px] font-bold text-emerald-800 bg-emerald-50 hover:bg-emerald-100 border border-emerald-200 rounded-lg cursor-pointer transition-colors"
+                        >
+                          <Eye className="w-3.5 h-3.5" />
+                          <span>Lihat Program →</span>
+                        </button>
+                      )}
+                    </div>
+                  </div>
+                ))
+              )}
+            </div>
+          </div>
+        </div>
+      )}
 
       {/* Drill-down Programs Modal */}
       {drillModal && (

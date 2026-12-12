@@ -879,8 +879,8 @@ export const AnalisisPegawaiPage: React.FC = () => {
       Pusat: o.pusat,
       Jabatan: o.jabatan,
       'Jumlah Program': o.totalCount,
-      'Pengurus Utama': o.utamaCount,
-      'Pengurus Bersama': o.bersamaCount,
+      'Pengurus (P)': o.utamaCount,
+      'Pengurus Bersama (PB)': o.bersamaCount,
       Selesai: o.selesaiCount,
       'Dalam Tindakan': o.dalamTindakanCount,
       Tanggung: o.tanggungCount,
@@ -1234,14 +1234,16 @@ export const AnalisisPegawaiPage: React.FC = () => {
                 <th
                   onClick={() => handleSort('utamaCount')}
                   className="py-2.5 px-2.5 text-center cursor-pointer hover:bg-slate-200/70 whitespace-nowrap"
+                  title="Pengurus (P)"
                 >
-                  Utama
+                  Pengurus (P)
                 </th>
                 <th
                   onClick={() => handleSort('bersamaCount')}
                   className="py-2.5 px-2.5 text-center cursor-pointer hover:bg-slate-200/70 whitespace-nowrap"
+                  title="Pengurus Bersama (PB)"
                 >
-                  Bersama
+                  Pengurus Bersama (PB)
                 </th>
                 <th
                   onClick={() => handleSort('selesaiCount')}
@@ -1375,7 +1377,7 @@ export const AnalisisPegawaiPage: React.FC = () => {
         </div>
 
         <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
-          {/* Visualisasi 1: Beban Program Pengurus Utama vs Pengurus Bersama */}
+          {/* Visualisasi 1: Beban Program Pengurus (P) vs Pengurus Bersama (PB) */}
           <div className="bg-white rounded-xl border border-slate-200 p-5">
             <div className="flex items-center justify-between pb-3 border-b border-slate-100 mb-4">
               <div>
@@ -1383,7 +1385,7 @@ export const AnalisisPegawaiPage: React.FC = () => {
                   2.1 Kedudukan Pegawai Mengikut Bilangan Program
                 </h4>
                 <p className="text-[11px] text-slate-500">
-                  Perbandingan peranan Pengurus Utama (biru) dan Pengurus Bersama (indigo)
+                  Perbandingan peranan Pengurus / P (biru) dan Pengurus Bersama / PB (indigo)
                 </p>
               </div>
               <BarChart3 className="w-4 h-4 text-blue-600" />
@@ -1404,7 +1406,7 @@ export const AnalisisPegawaiPage: React.FC = () => {
                       onClick={() =>
                         setSelectedOfficerModal({
                           title: `Program Diurus: ${o.nama}`,
-                          subtitle: `${o.utamaCount} Pengurus Utama · ${o.bersamaCount} Pengurus Bersama`,
+                          subtitle: `${o.utamaCount} Pengurus (P) · ${o.bersamaCount} Pengurus Bersama (PB)`,
                           officer: o,
                           items: o.allPrograms,
                         })
@@ -1416,7 +1418,7 @@ export const AnalisisPegawaiPage: React.FC = () => {
                           {o.nama}
                         </span>
                         <span className="font-bold text-slate-900">
-                          {o.totalCount} program ({o.utamaCount}U / {o.bersamaCount}B)
+                          {o.totalCount} program ({o.utamaCount}P / {o.bersamaCount}PB)
                         </span>
                       </div>
                       <div className="w-full bg-slate-100 h-3 rounded-full overflow-hidden flex">
@@ -1424,14 +1426,14 @@ export const AnalisisPegawaiPage: React.FC = () => {
                           <div
                             style={{ width: `${Math.max(4, utamaPct)}%` }}
                             className="bg-blue-600 h-full"
-                            title={`Pengurus Utama: ${o.utamaCount}`}
+                            title={`Pengurus (P): ${o.utamaCount}`}
                           />
                         )}
                         {o.bersamaCount > 0 && (
                           <div
                             style={{ width: `${Math.max(4, bersamaPct)}%` }}
                             className="bg-indigo-400 h-full"
-                            title={`Pengurus Bersama: ${o.bersamaCount}`}
+                            title={`Pengurus Bersama (PB): ${o.bersamaCount}`}
                           />
                         )}
                       </div>
@@ -1829,8 +1831,8 @@ export const AnalisisPegawaiPage: React.FC = () => {
                             <td className="py-2.5 px-3 font-semibold text-slate-700">
                               {selectedOfficerModal.officer
                                 ? isMain
-                                  ? 'Pengurus Utama'
-                                  : 'Pengurus Bersama'
+                                  ? 'Pengurus (P)'
+                                  : 'Pengurus Bersama (PB)'
                                 : p.pengurusNama || '-'}
                             </td>
                             <td className="py-2.5 px-3 text-slate-600 whitespace-nowrap">{p.tempoh || p.tarikhMula}</td>
