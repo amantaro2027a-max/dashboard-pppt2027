@@ -5,8 +5,8 @@ import { formatRMWithPrefix } from '../utils/formatters';
 import { getFasaYear } from '../utils/financeYear';
 import {
   getFasaAllocationsForScope,
+  getKlusterPusatList,
   getPeruntukanDiluluskanStats,
-  hasPerPusatAllocations,
 } from '../utils/financeCalculations';
 import { FinanceYearTabs } from './FinanceYearTabs';
 import {
@@ -27,6 +27,7 @@ import {
   AlertTriangle,
   X,
   Building2,
+  RotateCcw,
 } from 'lucide-react';
 
 interface FasaCardProps {
@@ -91,13 +92,10 @@ const FasaCard: React.FC<FasaCardProps> = ({
     return pusatList;
   }, [financeTargetPusats, pusatList]);
 
-  const fasaHasPerPusat = useMemo(() => hasPerPusatAllocations(fasa), [fasa]);
-
-  // Target Pusat when editing
+  // Target Pusat when editing (strictly per-Pusat so Semua Kluster = jumlah kluster-kluster)
   const [selectedEditPusat, setSelectedEditPusat] = useState<string>(() => {
     if (financePusatFilter && financePusatFilter !== 'SEMUA') return financePusatFilter;
-    if (!hasPerPusatAllocations(fasa)) return '__GLOBAL__';
-    return availablePusatsForEdit[0] || '__GLOBAL__';
+    return availablePusatsForEdit[0] || '';
   });
 
   // Read-only scoped allocations based on active Kluster/Pusat filter
@@ -126,16 +124,14 @@ const FasaCard: React.FC<FasaCardProps> = ({
     if (isEditing) return;
     if (financePusatFilter && financePusatFilter !== 'SEMUA') {
       setSelectedEditPusat(financePusatFilter);
-    } else if (financeTargetPusats && financeTargetPusats.length > 0) {
-      if (!financeTargetPusats.includes(selectedEditPusat)) {
-        setSelectedEditPusat(financeTargetPusats[0]);
+    } else if (availablePusatsForEdit.length > 0) {
+      if (!availablePusatsForEdit.includes(selectedEditPusat)) {
+        setSelectedEditPusat(availablePusatsForEdit[0]);
       }
-    } else if (!fasaHasPerPusat) {
-      setSelectedEditPusat('__GLOBAL__');
-    } else if (selectedEditPusat === '__GLOBAL__' || !pusatList.includes(selectedEditPusat)) {
-      setSelectedEditPusat(pusatList[0] || '__GLOBAL__');
+    } else if (selectedEditPusat !== '') {
+      setSelectedEditPusat('');
     }
-  }, [financePusatFilter, financeTargetPusats, fasaHasPerPusat, pusatList, isEditing, selectedEditPusat]);
+  }, [financePusatFilter, availablePusatsForEdit, isEditing, selectedEditPusat]);
 
   // Sync display values when not editing
   React.useEffect(() => {
@@ -146,13 +142,9 @@ const FasaCard: React.FC<FasaCardProps> = ({
 
   const handleSwitchEditPusat = (nextPusat: string) => {
     setSelectedEditPusat(nextPusat);
-    if (nextPusat === '__GLOBAL__') {
-      setLocalAllocations(loadAllocMapFromSource(sumberKewanganList, fasa.allocations));
-    } else {
-      setLocalAllocations(
-        loadAllocMapFromSource(sumberKewanganList, fasa.pusatAllocations?.[nextPusat])
-      );
-    }
+    setLocalAllocations(
+      loadAllocMapFromSource(sumberKewanganList, nextPusat ? fasa.pusatAllocations?.[nextPusat] : undefined)
+    );
   };
 
   const handleInputChange = (
@@ -198,35 +190,32 @@ const FasaCard: React.FC<FasaCardProps> = ({
   const handleButtonClick = () => {
     if (!canEdit) return;
     if (isEditing) {
-      if (effectiveEditPusat === '__GLOBAL__') {
-        onSave(fasa.id, localAllocations, fasa.pusatAllocations);
-      } else {
-        const nextPusatAllocations: Record<string, Record<string, OsAllocation>> = {
-          ...(fasa.pusatAllocations || {}),
-          [effectiveEditPusat]: localAllocations,
-        };
-        // Recompute total fasa.allocations across all Pusat breakdowns
-        const mergedAllocations: Record<string, OsAllocation> = {};
-        const allSks = new Set<string>(sumberKewanganList);
-        Object.values(nextPusatAllocations).forEach((skMap) => {
-          Object.keys(skMap || {}).forEach((k) => allSks.add(k));
+      if (!effectiveEditPusat) return;
+      const nextPusatAllocations: Record<string, Record<string, OsAllocation>> = {
+        ...(fasa.pusatAllocations || {}),
+        [effectiveEditPusat]: localAllocations,
+      };
+      // Recompute total fasa.allocations across all Pusat breakdowns
+      const mergedAllocations: Record<string, OsAllocation> = {};
+      const allSks = new Set<string>(sumberKewanganList);
+      Object.values(nextPusatAllocations).forEach((skMap) => {
+        Object.keys(skMap || {}).forEach((k) => allSks.add(k));
+      });
+      allSks.forEach((sk) => {
+        mergedAllocations[sk] = { os21000: 0, os24000: 0, os27000: 0, os29000: 0 };
+      });
+      Object.values(nextPusatAllocations).forEach((skMap) => {
+        Object.entries(skMap || {}).forEach(([sk, alloc]) => {
+          if (!mergedAllocations[sk]) {
+            mergedAllocations[sk] = { os21000: 0, os24000: 0, os27000: 0, os29000: 0 };
+          }
+          mergedAllocations[sk].os21000 += Number(alloc?.os21000) || 0;
+          mergedAllocations[sk].os24000 += Number(alloc?.os24000) || 0;
+          mergedAllocations[sk].os27000 += Number(alloc?.os27000) || 0;
+          mergedAllocations[sk].os29000 += Number(alloc?.os29000) || 0;
         });
-        allSks.forEach((sk) => {
-          mergedAllocations[sk] = { os21000: 0, os24000: 0, os27000: 0, os29000: 0 };
-        });
-        Object.values(nextPusatAllocations).forEach((skMap) => {
-          Object.entries(skMap || {}).forEach(([sk, alloc]) => {
-            if (!mergedAllocations[sk]) {
-              mergedAllocations[sk] = { os21000: 0, os24000: 0, os27000: 0, os29000: 0 };
-            }
-            mergedAllocations[sk].os21000 += Number(alloc?.os21000) || 0;
-            mergedAllocations[sk].os24000 += Number(alloc?.os24000) || 0;
-            mergedAllocations[sk].os27000 += Number(alloc?.os27000) || 0;
-            mergedAllocations[sk].os29000 += Number(alloc?.os29000) || 0;
-          });
-        });
-        onSave(fasa.id, mergedAllocations, nextPusatAllocations);
-      }
+      });
+      onSave(fasa.id, mergedAllocations, nextPusatAllocations);
       setIsEditing(false);
       setSavedSuccess(true);
       setTimeout(() => {
@@ -236,15 +225,12 @@ const FasaCard: React.FC<FasaCardProps> = ({
       const target =
         financePusatFilter && financePusatFilter !== 'SEMUA'
           ? financePusatFilter
-          : availablePusatsForEdit[0] || '__GLOBAL__';
+          : availablePusatsForEdit[0] || '';
+      if (!target) return;
       setSelectedEditPusat(target);
-      if (target === '__GLOBAL__') {
-        setLocalAllocations(loadAllocMapFromSource(sumberKewanganList, fasa.allocations));
-      } else {
-        setLocalAllocations(
-          loadAllocMapFromSource(sumberKewanganList, fasa.pusatAllocations?.[target])
-        );
-      }
+      setLocalAllocations(
+        loadAllocMapFromSource(sumberKewanganList, fasa.pusatAllocations?.[target])
+      );
       setIsEditing(true);
       setSavedSuccess(false);
     }
@@ -371,11 +357,6 @@ const FasaCard: React.FC<FasaCardProps> = ({
                           {pus}
                         </option>
                       ))}
-                      {!fasaHasPerPusat && (
-                        <option value="__GLOBAL__">
-                          KESELURUHAN IAB (AGIHAN AM / LEGACY)
-                        </option>
-                      )}
                     </select>
                   )}
                 </div>
@@ -593,6 +574,8 @@ export const PeruntukanPage: React.FC = () => {
     setActiveTab,
     sumberKewanganList,
     pusatList,
+    klusterList,
+    klusterMap,
     selectedFinanceYear,
     financeKlusterFilter,
     financePusatFilter,
@@ -601,6 +584,7 @@ export const PeruntukanPage: React.FC = () => {
     updateFasaPeruntukan,
     addFasaPeruntukan,
     deleteFasaPeruntukan,
+    clearAllPeruntukan,
   } = useProgramContext();
 
   const yearFasaList = useMemo(
@@ -610,19 +594,48 @@ export const PeruntukanPage: React.FC = () => {
 
   const [notification, setNotification] = useState<{ type: 'success' | 'error'; message: string } | null>(null);
 
-  // State for in-app deletion confirmation modal (Reliable in iFrame)
+  // State for in-app deletion / clear confirmation modals (Reliable in iFrame)
   const [fasaToDelete, setFasaToDelete] = useState<FasaPeruntukanRecord | null>(null);
+  const [showClearConfirm, setShowClearConfirm] = useState(false);
 
   // Granular Page Permission Check (View Only vs Edit)
   const canAccess = Boolean(currentUser) && getPageAccessMode('PERUNTUKAN') !== 'none';
   const canEdit = isSuperAdmin || canEditPage('PERUNTUKAN');
+
+  // Semua Kluster merujuk strictly kepada gabungan semua Pusat di bawah Kluster aktif (cth: KLUSTER KHIDMAT PROFESIONAL + KLUSTER KHIDMAT LATIHAN)
+  const allKlusterPusats = useMemo(
+    () => getKlusterPusatList(klusterMap, klusterList),
+    [klusterMap, klusterList]
+  );
+
+  const effectivePeruntukanTargetPusats = useMemo(
+    () => (financeTargetPusats === null ? allKlusterPusats : financeTargetPusats),
+    [financeTargetPusats, allKlusterPusats]
+  );
+
+  // Breakdown jumlah setiap Kluster bagi paparan Semua Kluster
+  const klusterBreakdown = useMemo(() => {
+    return (klusterList || []).map((klu) => {
+      const pusats = getKlusterPusatList(klusterMap, [klu]);
+      const stats = getPeruntukanDiluluskanStats(
+        yearFasaList,
+        sumberKewanganList,
+        pusats,
+        selectedFinanceYear
+      );
+      return {
+        kluster: klu,
+        total: stats.overall.total,
+      };
+    });
+  }, [klusterList, klusterMap, yearFasaList, sumberKewanganList, selectedFinanceYear]);
 
   // Calculate PERUNTUKAN DILULUSKAN KESELURUHAN (Scoped by Tahun, Kluster & Pusat)
   const peruntukanKeseluruhan = useMemo(() => {
     const stats = getPeruntukanDiluluskanStats(
       yearFasaList,
       sumberKewanganList,
-      financeTargetPusats,
+      effectivePeruntukanTargetPusats,
       selectedFinanceYear
     );
 
@@ -652,7 +665,7 @@ export const PeruntukanPage: React.FC = () => {
         grand: stats.overall.total,
       },
     };
-  }, [sumberKewanganList, yearFasaList, financeTargetPusats, selectedFinanceYear]);
+  }, [sumberKewanganList, yearFasaList, effectivePeruntukanTargetPusats, selectedFinanceYear]);
 
   // Handle Save specific Fasa
   const handleSaveFasa = (
@@ -712,6 +725,25 @@ export const PeruntukanPage: React.FC = () => {
         message: res.message || 'Gagal menghapuskan fasa.',
       });
       setFasaToDelete(null);
+    }
+  };
+
+  // Confirmed Clear All Peruntukan Action
+  const handleConfirmClearAll = () => {
+    if (!canEdit) return;
+    const res = clearAllPeruntukan();
+    setShowClearConfirm(false);
+    if (res.success) {
+      setNotification({
+        type: 'success',
+        message: 'Semua peruntukan telah berjaya dikosongkan kepada RM 0.00.',
+      });
+      setTimeout(() => setNotification(null), 4000);
+    } else {
+      setNotification({
+        type: 'error',
+        message: res.message || 'Gagal mengosongkan semua peruntukan.',
+      });
     }
   };
 
@@ -785,13 +817,23 @@ export const PeruntukanPage: React.FC = () => {
           </div>
 
           {canEdit ? (
-            <button
-              onClick={handleAddNewFasa}
-              className="inline-flex items-center gap-1.5 px-4 py-2.5 text-xs font-bold text-slate-900 bg-white hover:bg-slate-100 rounded-lg shadow-xs transition-colors cursor-pointer"
-            >
-              <Plus className="w-4 h-4 text-slate-900" />
-              <span>Tambah Fasa Baharu ({selectedFinanceYear})</span>
-            </button>
+            <div className="flex flex-wrap items-center gap-2">
+              <button
+                type="button"
+                onClick={() => setShowClearConfirm(true)}
+                className="inline-flex items-center gap-1.5 px-3.5 py-2.5 text-xs font-bold text-rose-100 bg-rose-700/80 hover:bg-rose-700 border border-rose-500/60 rounded-lg shadow-xs transition-colors cursor-pointer"
+              >
+                <RotateCcw className="w-3.5 h-3.5" />
+                <span>Clear Semua Peruntukan</span>
+              </button>
+              <button
+                onClick={handleAddNewFasa}
+                className="inline-flex items-center gap-1.5 px-4 py-2.5 text-xs font-bold text-slate-900 bg-white hover:bg-slate-100 rounded-lg shadow-xs transition-colors cursor-pointer"
+              >
+                <Plus className="w-4 h-4 text-slate-900" />
+                <span>Tambah Fasa Baharu ({selectedFinanceYear})</span>
+              </button>
+            </div>
           ) : (
             <div className="inline-flex items-center gap-1.5 px-3.5 py-2 text-xs font-bold text-amber-300 bg-amber-500/20 border border-amber-400/40 rounded-lg">
               <Lock className="w-3.5 h-3.5" />
@@ -814,7 +856,11 @@ export const PeruntukanPage: React.FC = () => {
           }`}
         >
           <div className="flex items-center gap-2.5 text-xs font-semibold">
-            <CheckCircle2 className="w-4 h-4 text-emerald-600" />
+            {notification.type === 'success' ? (
+              <CheckCircle2 className="w-4 h-4 text-emerald-600" />
+            ) : (
+              <AlertTriangle className="w-4 h-4 text-rose-600" />
+            )}
             <span>{notification.message}</span>
           </div>
           <button
@@ -848,6 +894,14 @@ export const PeruntukanPage: React.FC = () => {
               <p className="text-xs text-slate-300 mt-0.5">
                 Pengiraan automatik jumlah amaun semua Fasa Tahun {selectedFinanceYear} ({yearFasaList.length} fasa direkodkan).
               </p>
+              {financeKlusterFilter === 'SEMUA' && financePusatFilter === 'SEMUA' && klusterBreakdown.length > 0 && (
+                <p className="text-[11px] text-amber-200/90 mt-1 font-mono">
+                  Semua Kluster ={' '}
+                  {klusterBreakdown
+                    .map((item) => `${item.kluster} (${formatRMWithPrefix(item.total)})`)
+                    .join(' + ')}
+                </p>
+              )}
             </div>
           </div>
 
@@ -991,10 +1045,10 @@ export const PeruntukanPage: React.FC = () => {
               key={fasa.id}
               fasa={fasa}
               sumberKewanganList={sumberKewanganList}
-              pusatList={pusatList}
+              pusatList={allKlusterPusats.length > 0 ? allKlusterPusats : pusatList}
               financeKlusterFilter={financeKlusterFilter}
               financePusatFilter={financePusatFilter}
-              financeTargetPusats={financeTargetPusats}
+              financeTargetPusats={effectivePeruntukanTargetPusats}
               onSave={handleSaveFasa}
               onRequestDelete={(targetFasa) => setFasaToDelete(targetFasa)}
               canDelete={canEdit && fasa.id !== 'fasa_1' && fasa.id !== 'fasa_2'}
@@ -1082,6 +1136,65 @@ export const PeruntukanPage: React.FC = () => {
               >
                 <Trash2 className="w-4 h-4" />
                 <span>Ya, Hapus Fasa Ini</span>
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* =========================================================================
+          CONFIRMATION MODAL FOR CLEARING ALL PERUNTUKAN
+         ========================================================================= */}
+      {showClearConfirm && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 backdrop-blur-xs p-4 animate-in fade-in duration-150">
+          <div className="bg-white rounded-2xl max-w-md w-full shadow-2xl border border-slate-200 overflow-hidden transform transition-all">
+            <div className="bg-rose-50 px-6 py-5 border-b border-rose-100 flex items-start gap-4">
+              <div className="w-12 h-12 rounded-xl bg-rose-100 border border-rose-200 text-rose-600 flex items-center justify-center shrink-0">
+                <AlertTriangle className="w-6 h-6" />
+              </div>
+              <div className="flex-1">
+                <div className="flex items-center justify-between">
+                  <span className="text-xs font-bold uppercase tracking-wider text-rose-700">
+                    Peringatan &amp; Pengesahan
+                  </span>
+                  <button
+                    type="button"
+                    onClick={() => setShowClearConfirm(false)}
+                    className="text-slate-400 hover:text-slate-600 p-1 rounded-md cursor-pointer"
+                  >
+                    <X className="w-4 h-4" />
+                  </button>
+                </div>
+                <h3 className="text-base font-bold text-slate-900 mt-0.5">
+                  Clear Semua Peruntukan?
+                </h3>
+              </div>
+            </div>
+
+            <div className="p-6 space-y-3">
+              <p className="text-xs text-slate-600 leading-relaxed">
+                Adakah anda pasti ingin mengosongkan semua jumlah peruntukan fasa (termasuk pecahan semua Kluster &amp; Pusat) kepada <strong>RM 0.00</strong>?
+              </p>
+              <div className="bg-amber-50 border border-amber-200 rounded-lg p-3 text-[11px] text-amber-900 leading-normal">
+                <strong>Perhatian:</strong> Semua rekod agihan fasa akan ditetapkan kepada RM 0.00 dan disimpan terus ke pangkalan data.
+              </div>
+            </div>
+
+            <div className="bg-slate-50 px-6 py-4 border-t border-slate-200 flex items-center justify-end gap-2.5">
+              <button
+                type="button"
+                onClick={() => setShowClearConfirm(false)}
+                className="px-4 py-2 text-xs font-semibold text-slate-600 hover:text-slate-800 bg-white border border-slate-300 rounded-lg transition-colors cursor-pointer"
+              >
+                Batal
+              </button>
+              <button
+                type="button"
+                onClick={handleConfirmClearAll}
+                className="inline-flex items-center gap-1.5 px-4 py-2 text-xs font-bold text-white bg-rose-600 hover:bg-rose-700 active:bg-rose-800 rounded-lg shadow-xs transition-colors cursor-pointer"
+              >
+                <RotateCcw className="w-4 h-4" />
+                <span>Ya, Kosongkan Semua</span>
               </button>
             </div>
           </div>

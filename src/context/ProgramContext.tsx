@@ -255,6 +255,7 @@ interface ProgramContextType {
   ) => { success: boolean; message?: string };
   addFasaPeruntukan: (namaFasa?: string, tahun?: number) => { success: boolean; message?: string };
   deleteFasaPeruntukan: (fasaId: string) => { success: boolean; message?: string };
+  clearAllPeruntukan: (tahun?: number) => { success: boolean; message?: string };
 
   // Page Subwaran (Super Admin)
   subwaranList: SubwaranRecord[];
@@ -357,7 +358,7 @@ const STORAGE_PROGRAMS = 'pppt_dashboard_programs_v2';
 const STORAGE_ADMINS = 'pppt_dashboard_admins_v2';
 const STORAGE_SESSION = 'pppt_dashboard_session_v2';
 const STORAGE_MASTER = 'pppt_dashboard_master_v2';
-const STORAGE_PERUNTUKAN_FASA = 'pppt_dashboard_peruntukan_fasa_v2';
+const STORAGE_PERUNTUKAN_FASA = 'pppt_dashboard_peruntukan_fasa_v3';
 const STORAGE_BUDGET_RATES = 'pppt_dashboard_budget_rates_v2';
 const STORAGE_ACTIVITY_LOGS = 'pppt_dashboard_activity_logs_v1';
 const STORAGE_SECURITY_ALERTS = 'pppt_dashboard_security_alerts_v1';
@@ -467,25 +468,29 @@ const INITIAL_FASA_PERUNTUKAN: FasaPeruntukanRecord[] = [
   {
     id: 'fasa_1',
     nama: 'PERUNTUKAN FASA 1',
+    tahun: 2026,
     allocations: {
-      'IAB – LATIHAN': { os21000: 50000, os24000: 40000, os27000: 30000, os29000: 60000 },
-      'IAB - PENGURUSAN': { os21000: 25000, os24000: 20000, os27000: 15000, os29000: 30000 },
-      'BSTP': { os21000: 15000, os24000: 10000, os27000: 10000, os29000: 20000 },
-      'BPG': { os21000: 10000, os24000: 8000, os27000: 5000, os29000: 12000 },
-      'BPK': { os21000: 12000, os24000: 10000, os27000: 8000, os29000: 15000 },
+      'IAB – LATIHAN': { os21000: 0, os24000: 0, os27000: 0, os29000: 0 },
+      'IAB - PENGURUSAN': { os21000: 0, os24000: 0, os27000: 0, os29000: 0 },
+      'BSTP': { os21000: 0, os24000: 0, os27000: 0, os29000: 0 },
+      'BPG': { os21000: 0, os24000: 0, os27000: 0, os29000: 0 },
+      'BPK': { os21000: 0, os24000: 0, os27000: 0, os29000: 0 },
     },
+    pusatAllocations: {},
     updatedAt: '2026-01-10',
   },
   {
     id: 'fasa_2',
     nama: 'PERUNTUKAN FASA 2',
+    tahun: 2026,
     allocations: {
-      'IAB – LATIHAN': { os21000: 45000, os24000: 35000, os27000: 25000, os29000: 50000 },
-      'IAB - PENGURUSAN': { os21000: 20000, os24000: 15000, os27000: 10000, os29000: 25000 },
-      'BSTP': { os21000: 12000, os24000: 8000, os27000: 8000, os29000: 15000 },
-      'BPG': { os21000: 8000, os24000: 6000, os27000: 4000, os29000: 10000 },
-      'BPK': { os21000: 10000, os24000: 8000, os27000: 6000, os29000: 12000 },
+      'IAB – LATIHAN': { os21000: 0, os24000: 0, os27000: 0, os29000: 0 },
+      'IAB - PENGURUSAN': { os21000: 0, os24000: 0, os27000: 0, os29000: 0 },
+      'BSTP': { os21000: 0, os24000: 0, os27000: 0, os29000: 0 },
+      'BPG': { os21000: 0, os24000: 0, os27000: 0, os29000: 0 },
+      'BPK': { os21000: 0, os24000: 0, os27000: 0, os29000: 0 },
     },
+    pusatAllocations: {},
     updatedAt: '2026-03-15',
   },
 ];
@@ -5521,6 +5526,61 @@ export const ProgramProvider: React.FC<{ children: React.ReactNode }> = ({ child
     return { success: true };
   };
 
+  const clearAllPeruntukan = (tahun?: number): { success: boolean; message?: string } => {
+    if (!currentUser || (!isSuperAdmin && !canEditPage('PERUNTUKAN'))) {
+      return {
+        success: false,
+        message: 'Mod Paparan Sahaja: Kebenaran Edit diperlukan untuk mengosongkan semua peruntukan.',
+      };
+    }
+
+    const zeroAlloc: Record<string, OsAllocation> = {};
+    sumberKewanganList.forEach((sk) => {
+      zeroAlloc[sk] = { os21000: 0, os24000: 0, os27000: 0, os29000: 0 };
+    });
+    const today = new Date().toISOString().slice(0, 10);
+
+    const sourceList = fasaPeruntukanList.length > 0 ? fasaPeruntukanList : INITIAL_FASA_PERUNTUKAN;
+    const nextList = sourceList.map((f) => {
+      if (typeof tahun === 'number' && getFasaYear(f) !== tahun) {
+        return f;
+      }
+      const clearedAlloc: Record<string, OsAllocation> = { ...zeroAlloc };
+      Object.keys(f.allocations || {}).forEach((sk) => {
+        clearedAlloc[sk] = { os21000: 0, os24000: 0, os27000: 0, os29000: 0 };
+      });
+      return {
+        ...f,
+        tahun: getFasaYear(f),
+        allocations: clearedAlloc,
+        pusatAllocations: {},
+        updatedAt: today,
+      };
+    });
+
+    setFasaPeruntukanList(nextList);
+    try {
+      localStorage.setItem(STORAGE_PERUNTUKAN_FASA, JSON.stringify(nextList));
+      const docRef = doc(db, 'master_data', 'peruntukan_fasa');
+      setDoc(docRef, { list: nextList.map((item) => sanitizeData(item)) }).catch((err) => {
+        handleFirestoreError(err, { operation: OperationType.UPDATE, path: 'master_data/peruntukan_fasa' });
+      });
+    } catch {}
+
+    logActivity({
+      action_type: 'DELETE',
+      module_name: 'Peruntukan',
+      activity_description:
+        typeof tahun === 'number'
+          ? `Cleared all Fasa Peruntukan allocations for year ${tahun}`
+          : 'Cleared all Fasa Peruntukan allocations across all years',
+      record_id: typeof tahun === 'number' ? String(tahun) : 'ALL',
+      status: 'SUCCESS',
+    });
+
+    return { success: true };
+  };
+
   // Subwaran CRUD Functions (Super Admin or Page Subwaran Edit Permission)
   const addSubwaran = (
     record: Omit<SubwaranRecord, 'id'>
@@ -6144,6 +6204,7 @@ export const ProgramProvider: React.FC<{ children: React.ReactNode }> = ({ child
         updateFasaPeruntukan,
         addFasaPeruntukan,
         deleteFasaPeruntukan,
+        clearAllPeruntukan,
         subwaranList,
         addSubwaran,
         updateSubwaran,

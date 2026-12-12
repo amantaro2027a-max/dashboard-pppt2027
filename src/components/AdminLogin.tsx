@@ -1,19 +1,56 @@
 import React, { useState } from 'react';
 import { useProgramContext } from '../context/ProgramContext';
-import { ShieldCheck, Lock, User, AlertCircle, KeyRound } from 'lucide-react';
+import { ShieldCheck, Lock, User, AlertCircle, KeyRound, Eye, EyeOff } from 'lucide-react';
+
+const STORAGE_REMEMBER_CREDS = 'pppt_login_remember_v1';
+
+interface RememberedCredentials {
+  remember: boolean;
+  userId: string;
+  password: string;
+}
+
+const loadRememberedCredentials = (): RememberedCredentials => {
+  try {
+    const raw = localStorage.getItem(STORAGE_REMEMBER_CREDS);
+    if (!raw) return { remember: false, userId: '', password: '' };
+    const parsed = JSON.parse(raw) as Partial<RememberedCredentials>;
+    if (parsed && parsed.remember && typeof parsed.userId === 'string') {
+      return {
+        remember: true,
+        userId: parsed.userId.toUpperCase(),
+        password: typeof parsed.password === 'string' ? parsed.password : '',
+      };
+    }
+  } catch {}
+  return { remember: false, userId: '', password: '' };
+};
 
 export const AdminLogin: React.FC = () => {
   const { login } = useProgramContext();
-  const [userId, setUserId] = useState('');
-  const [password, setPassword] = useState('');
+  const initialCreds = loadRememberedCredentials();
+  const [userId, setUserId] = useState(initialCreds.userId);
+  const [password, setPassword] = useState(initialCreds.password);
+  const [rememberMe, setRememberMe] = useState(initialCreds.remember);
+  const [showPassword, setShowPassword] = useState(false);
   const [errorMessage, setErrorMessage] = useState('');
   const [isLoading, setIsLoading] = useState(false);
+
+  const handleToggleRemember = (checked: boolean) => {
+    setRememberMe(checked);
+    if (!checked) {
+      try {
+        localStorage.removeItem(STORAGE_REMEMBER_CREDS);
+      } catch {}
+    }
+  };
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     setErrorMessage('');
 
-    if (!userId.trim()) {
+    const normalizedId = userId.trim().toUpperCase();
+    if (!normalizedId) {
       setErrorMessage('Sila masukkan ID Pengguna.');
       return;
     }
@@ -24,9 +61,24 @@ export const AdminLogin: React.FC = () => {
 
     setIsLoading(true);
     try {
-      const result = await login(userId, password);
+      const result = await login(normalizedId, password);
       if (!result.success) {
         setErrorMessage(result.message || 'Log masuk gagal.');
+      } else {
+        try {
+          if (rememberMe) {
+            localStorage.setItem(
+              STORAGE_REMEMBER_CREDS,
+              JSON.stringify({
+                remember: true,
+                userId: normalizedId,
+                password,
+              })
+            );
+          } else {
+            localStorage.removeItem(STORAGE_REMEMBER_CREDS);
+          }
+        } catch {}
       }
     } finally {
       setIsLoading(false);
@@ -69,6 +121,7 @@ export const AdminLogin: React.FC = () => {
                 type="text"
                 required
                 autoFocus
+                autoComplete="username"
                 value={userId}
                 onChange={(e) => setUserId(e.target.value.toUpperCase())}
                 placeholder="CTH: AMAN"
@@ -84,15 +137,35 @@ export const AdminLogin: React.FC = () => {
             <div className="relative">
               <Lock className="w-4 h-4 absolute left-3 top-1/2 -translate-y-1/2 text-slate-400" />
               <input
-                type="password"
+                type={showPassword ? 'text' : 'password'}
                 required
+                autoComplete="current-password"
                 value={password}
                 onChange={(e) => setPassword(e.target.value)}
                 placeholder="••••••••"
-                className="w-full pl-9 pr-3 py-2 text-xs bg-slate-50 border border-slate-200 rounded-md focus:bg-white focus:outline-none focus:ring-1 focus:ring-slate-900 text-slate-900 font-medium tracking-wide"
+                className="w-full pl-9 pr-9 py-2 text-xs bg-slate-50 border border-slate-200 rounded-md focus:bg-white focus:outline-none focus:ring-1 focus:ring-slate-900 text-slate-900 font-medium tracking-wide"
               />
+              <button
+                type="button"
+                onClick={() => setShowPassword((prev) => !prev)}
+                className="absolute right-2.5 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-600 p-0.5 cursor-pointer"
+                title={showPassword ? 'Sembunyi Kata Laluan' : 'Papar Kata Laluan'}
+                aria-label={showPassword ? 'Sembunyi Kata Laluan' : 'Papar Kata Laluan'}
+              >
+                {showPassword ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
+              </button>
             </div>
           </div>
+
+          <label className="flex items-center gap-2.5 text-xs text-slate-700 font-medium cursor-pointer select-none pt-0.5">
+            <input
+              type="checkbox"
+              checked={rememberMe}
+              onChange={(e) => handleToggleRemember(e.target.checked)}
+              className="w-4 h-4 rounded border-slate-300 text-slate-900 focus:ring-slate-900 accent-slate-900 cursor-pointer"
+            />
+            <span>Ingat ID Pengguna dan Kata Laluan</span>
+          </label>
 
           <button
             type="submit"

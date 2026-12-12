@@ -7,6 +7,7 @@ import { deduplicateProgramsByCode } from '../utils/programDedupe';
 import {
   filterProgramsByOrgScope,
   filterSubwaranByScope,
+  getKlusterPusatList,
   getPeruntukanDiluluskanStats,
 } from '../utils/financeCalculations';
 import { FinanceYearTabs } from './FinanceYearTabs';
@@ -939,6 +940,8 @@ export const BakiPeruntukanPage: React.FC = () => {
     getPageAccessMode,
     setActiveTab,
     sumberKewanganList,
+    klusterList,
+    klusterMap,
     selectedFinanceYear,
     financeKlusterFilter,
     financePusatFilter,
@@ -949,6 +952,16 @@ export const BakiPeruntukanPage: React.FC = () => {
     subwaranList,
     viewProgramDetail,
   } = useProgramContext();
+
+  const allKlusterPusats = useMemo(
+    () => getKlusterPusatList(klusterMap, klusterList),
+    [klusterMap, klusterList]
+  );
+
+  const effectivePeruntukanTargetPusats = useMemo(
+    () => (financeTargetPusats === null ? allKlusterPusats : financeTargetPusats),
+    [financeTargetPusats, allKlusterPusats]
+  );
 
   const canAccess = Boolean(currentUser) && getPageAccessMode('BAKI PERUNTUKAN') !== 'none';
 
@@ -987,7 +1000,7 @@ export const BakiPeruntukanPage: React.FC = () => {
     const peruntukanStats = getPeruntukanDiluluskanStats(
       yearFasaList,
       sumberKewanganList,
-      financeTargetPusats,
+      effectivePeruntukanTargetPusats,
       selectedFinanceYear
     );
 

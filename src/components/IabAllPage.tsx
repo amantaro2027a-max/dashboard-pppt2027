@@ -279,7 +279,9 @@ export const IabAllPage: React.FC = () => {
           );
     const stats = computeStats(scopedPrograms);
     const targetPusatsForDiluluskan =
-      filterKluster === 'SEMUA' ? null : pusatMetrics.map((pm) => pm.pusat);
+      filterKluster === 'SEMUA'
+        ? Array.from(new Set(effectiveKlusters.flatMap((klu) => getPusatsForKluster(klu))))
+        : pusatMetrics.map((pm) => pm.pusat);
     const diluluskanStats = getPeruntukanDiluluskanStats(
       fasaPeruntukanList,
       sumberKewanganList,

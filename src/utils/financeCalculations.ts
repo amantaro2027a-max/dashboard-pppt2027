@@ -123,6 +123,28 @@ export const resolveTargetPusats = (
 };
 
 /**
+ * Collects all valid Pusat names mapped under the given Klusters (or all Klusters in klusterMap).
+ */
+export const getKlusterPusatList = (
+  klusterMap: Record<string, string[]>,
+  klusterList?: string[]
+): string[] => {
+  const set = new Set<string>();
+  const keys =
+    klusterList && klusterList.length > 0 ? klusterList : Object.keys(klusterMap || {});
+  keys.forEach((klu) => {
+    const kluKey = Object.keys(klusterMap || {}).find(
+      (k) => k.trim().toUpperCase() === klu.trim().toUpperCase()
+    );
+    const mapped = kluKey ? klusterMap[kluKey] || [] : [];
+    mapped.forEach((p) => {
+      if (isValidOrgValue(p)) set.add(p.trim());
+    });
+  });
+  return Array.from(set);
+};
+
+/**
  * Determine whether a Fasa has any non-zero per-Pusat breakdown stored.
  */
 export const hasPerPusatAllocations = (fasa: FasaPeruntukanRecord): boolean => {
@@ -140,8 +162,7 @@ export const hasPerPusatAllocations = (fasa: FasaPeruntukanRecord): boolean => {
 
 /**
  * Compute allocations per Sumber Kewangan for a single Fasa within a Pusat scope.
- * - If `targetPusats === null` (Semua Kluster & Semua Pusat): returns sum of `pusatAllocations`
- *   if any per-Pusat entries exist, otherwise falls back to legacy `fasa.allocations`.
+ * - If `targetPusats === null`: sums `fasa.pusatAllocations` across all Pusats (returns 0 if none).
  * - If `targetPusats !== null`: sums `fasa.pusatAllocations?.[matchingPusat]?.[sk]`.
  */
 export const getFasaAllocationsForScope = (
@@ -163,7 +184,7 @@ export const getFasaAllocationsForScope = (
   });
 
   if (targetPusats === null) {
-    if (hasPerPusatAllocations(fasa) && fasa.pusatAllocations) {
+    if (fasa.pusatAllocations) {
       Object.values(fasa.pusatAllocations).forEach((skMap) => {
         Object.entries(skMap || {}).forEach(([sk, alloc]) => {
           if (!result[sk]) result[sk] = { os21000: 0, os24000: 0, os27000: 0, os29000: 0 };
@@ -172,15 +193,6 @@ export const getFasaAllocationsForScope = (
           result[sk].os27000 += Number(alloc?.os27000) || 0;
           result[sk].os29000 += Number(alloc?.os29000) || 0;
         });
-      });
-    } else if (fasa.allocations) {
-      Object.entries(fasa.allocations).forEach(([sk, alloc]) => {
-        result[sk] = {
-          os21000: Number(alloc?.os21000) || 0,
-          os24000: Number(alloc?.os24000) || 0,
-          os27000: Number(alloc?.os27000) || 0,
-          os29000: Number(alloc?.os29000) || 0,
-        };
       });
     }
     return result;

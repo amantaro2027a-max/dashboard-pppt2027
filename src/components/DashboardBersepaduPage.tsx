@@ -29,7 +29,7 @@ import {
 import { formatNumber, formatRM, getStatusConfig } from '../utils/formatters';
 import { getCurrentFinanceYear, getFasaYear, getProgramYear } from '../utils/financeYear';
 import { deduplicateProgramsByCode } from '../utils/programDedupe';
-import { getFasaAllocationsForScope } from '../utils/financeCalculations';
+import { getFasaAllocationsForScope, getKlusterPusatList } from '../utils/financeCalculations';
 
 export const DashboardBersepaduPage: React.FC = () => {
   const {
@@ -37,6 +37,8 @@ export const DashboardBersepaduPage: React.FC = () => {
     pegawaiList,
     jabatanMap,
     pusatList,
+    klusterList,
+    klusterMap,
     sumberKewanganList,
     statusProgramList,
     jenisProgramList,
@@ -424,12 +426,17 @@ export const DashboardBersepaduPage: React.FC = () => {
     [filterScope]
   );
 
+  const peruntukanTargetPusats = useMemo(
+    () => (scopeTargetPusats === null ? getKlusterPusatList(klusterMap, klusterList) : scopeTargetPusats),
+    [scopeTargetPusats, klusterMap, klusterList]
+  );
+
   // Peruntukan Diluluskan diambil terus daripada Page PERUNTUKAN (fasaPeruntukanList) mengikut tahun & Pusat
   const totalAllocationPeruntukanPage = useMemo(() => {
     let grand = 0;
     (fasaPeruntukanList || []).forEach((fasa) => {
       if (filterTahun !== 'SEMUA' && String(getFasaYear(fasa)) !== filterTahun) return;
-      const scopedAlloc = getFasaAllocationsForScope(fasa, sumberKewanganList, scopeTargetPusats);
+      const scopedAlloc = getFasaAllocationsForScope(fasa, sumberKewanganList, peruntukanTargetPusats);
       Object.entries(scopedAlloc).forEach(([sk, alloc]) => {
         if (filterSumber !== 'SEMUA' && sk !== filterSumber) return;
         if (filterOsCode === 'SEMUA') {
@@ -450,7 +457,7 @@ export const DashboardBersepaduPage: React.FC = () => {
       });
     });
     return grand;
-  }, [fasaPeruntukanList, sumberKewanganList, scopeTargetPusats, filterTahun, filterSumber, filterOsCode]);
+  }, [fasaPeruntukanList, sumberKewanganList, peruntukanTargetPusats, filterTahun, filterSumber, filterOsCode]);
 
   const handleResetFilters = () => {
     setFilterTahun(String(getCurrentFinanceYear()));
@@ -802,7 +809,7 @@ export const DashboardBersepaduPage: React.FC = () => {
         totalAllocationPeruntukanPage={totalAllocationPeruntukanPage}
         fasaPeruntukanList={fasaPeruntukanList}
         sumberKewanganList={sumberKewanganList}
-        targetPusats={scopeTargetPusats}
+        targetPusats={peruntukanTargetPusats}
         filterSumber={filterSumber}
         filterOsCode={filterOsCode}
         onOpenDrillDown={handleOpenDrillDown}

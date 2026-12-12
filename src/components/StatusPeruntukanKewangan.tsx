@@ -3,6 +3,7 @@ import { useProgramContext } from '../context/ProgramContext';
 import { formatRM } from '../utils/formatters';
 import {
   filterSubwaranByScope,
+  getKlusterPusatList,
   getPeruntukanDiluluskanStats,
   getProgramFinanceAggregate,
 } from '../utils/financeCalculations';
@@ -38,6 +39,8 @@ export const StatusPeruntukanKewangan: React.FC<StatusPeruntukanKewanganProps> =
     fasaPeruntukanList,
     subwaranList,
     sumberKewanganList,
+    klusterList,
+    klusterMap,
     filteredPrograms,
     filters,
     filterScope,
@@ -52,6 +55,11 @@ export const StatusPeruntukanKewangan: React.FC<StatusPeruntukanKewanganProps> =
     return null;
   }, [targetPusatsProp, filters.pusat, filterScope]);
 
+  const peruntukanTargetPusats = useMemo(
+    () => (targetPusats === null ? getKlusterPusatList(klusterMap, klusterList) : targetPusats),
+    [targetPusats, klusterMap, klusterList]
+  );
+
   const tahunFilter = (filterTahun !== undefined ? filterTahun : filters.tahun) || 'SEMUA';
   const sumberFilter = (filterSumber !== undefined ? filterSumber : filters.sumberKewangan) || 'SEMUA';
   const activePrograms = programs ?? filteredPrograms ?? [];
@@ -65,7 +73,7 @@ export const StatusPeruntukanKewangan: React.FC<StatusPeruntukanKewanganProps> =
     const diluluskanStats = getPeruntukanDiluluskanStats(
       fasaPeruntukanList || [],
       sumberKewanganList || [],
-      targetPusats,
+      peruntukanTargetPusats,
       tahunFilter,
       sumberFilter
     );
@@ -139,7 +147,7 @@ export const StatusPeruntukanKewangan: React.FC<StatusPeruntukanKewanganProps> =
 
       peratusBelanja,
     };
-  }, [fasaPeruntukanList, subwaranList, sumberKewanganList, activePrograms, tahunFilter, sumberFilter, targetPusats]);
+  }, [fasaPeruntukanList, subwaranList, sumberKewanganList, activePrograms, tahunFilter, sumberFilter, targetPusats, peruntukanTargetPusats]);
 
   const financialStats = calc;
   const peratusBelanja = calc.peratusBelanja;
