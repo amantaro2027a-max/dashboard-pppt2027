@@ -107,29 +107,6 @@ export interface ProgramFilterState {
   searchQuery: string;
 }
 
-export interface FinancialSectionStats {
-  // PERUNTUKAN DITERIMA
-  diterimaOs21: number;
-  diterimaOs24: number;
-  diterimaOs27: number;
-  diterimaOs29: number;
-  diterimaKeseluruhan: number;
-
-  // PERUNTUKAN DIBELANJAKAN
-  dibelanjaOs21: number;
-  dibelanjaOs24: number;
-  dibelanjaOs27: number;
-  dibelanjaOs29: number;
-  dibelanjaKeseluruhan: number;
-
-  // BAKI PERUNTUKAN
-  bakiOs21: number;
-  bakiOs24: number;
-  bakiOs27: number;
-  bakiOs29: number;
-  bakiKeseluruhan: number;
-}
-
 export type AdminRole = 'SUPER_ADMIN' | 'ADMIN';
 
 export type AdminLevelId =
@@ -356,14 +333,17 @@ export interface SubwaranRecord {
   createdAt?: string;
 }
 
+export interface MakanMinumRates {
+  sarapan: number;
+  minumPagi: number;
+  lunch: number;
+  minumPetang: number;
+  dinner: number;
+}
+
 export interface BudgetRatesConfig {
-  makanMinum: {
-    sarapan: number;
-    minumPagi: number;
-    lunch: number;
-    minumPetang: number;
-    dinner: number;
-  };
+  makanMinum: MakanMinumRates;
+  makanMinumByLocation?: Record<string, MakanMinumRates>;
   dobi: {
     inapanIabi: number;
     bestari: number;

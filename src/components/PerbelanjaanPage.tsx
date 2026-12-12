@@ -424,10 +424,10 @@ export const PerbelanjaanPage: React.FC = () => {
               <ArrowRight className="w-4 h-4" />
             </button>
             <button
-              onClick={() => setActiveTab('dashboard')}
+              onClick={() => setActiveTab('selamatDatang')}
               className="inline-flex items-center gap-2 px-5 py-2.5 text-xs font-semibold text-slate-600 hover:text-slate-900 bg-slate-100 hover:bg-slate-200 rounded-lg transition-colors cursor-pointer"
             >
-              Kembali ke Dashboard Program
+              Kembali ke Selamat Datang
             </button>
           </div>
         </div>

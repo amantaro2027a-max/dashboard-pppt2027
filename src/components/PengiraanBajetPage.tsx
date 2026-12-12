@@ -1,6 +1,10 @@
 import React, { useState, useEffect, useMemo, useRef } from 'react';
-import { useProgramContext, DEFAULT_BUDGET_RATES } from '../context/ProgramContext';
-import { BudgetRatesConfig } from '../types/program';
+import {
+  useProgramContext,
+  DEFAULT_BUDGET_RATES,
+  normalizeBudgetRates,
+} from '../context/ProgramContext';
+import { BudgetRatesConfig, MakanMinumRates } from '../types/program';
 import { formatRM } from '../utils/formatters';
 import { ALL_JABATAN_LIST } from '../data/constants';
 import {
@@ -119,6 +123,65 @@ const formatRMNoSpace = (val: number): string => {
   return `RM${formatRM(num)}`;
 };
 
+const getMakanRatesForLocation = (
+  rates: BudgetRatesConfig,
+  location: IabLocation
+): MakanMinumRates => {
+  return rates.makanMinumByLocation?.[location] || rates.makanMinum;
+};
+
+const parseIsoToUtcMs = (iso: string): number | null => {
+  const match = /^(\d{4})-(\d{2})-(\d{2})$/.exec((iso || '').trim());
+  if (!match) return null;
+  const y = Number(match[1]);
+  const m = Number(match[2]);
+  const d = Number(match[3]);
+  const ms = Date.UTC(y, m - 1, d);
+  return Number.isFinite(ms) ? ms : null;
+};
+
+const addDaysToIso = (iso: string, days: number): string => {
+  const ms = parseIsoToUtcMs(iso);
+  if (ms === null) return iso;
+  const dt = new Date(ms + days * 86400000);
+  return dt.toISOString().slice(0, 10);
+};
+
+const computeDateDiffDays = (startIso: string, endIso: string): number => {
+  const startMs = parseIsoToUtcMs(startIso);
+  const endMs = parseIsoToUtcMs(endIso);
+  if (startMs === null || endMs === null) return 1;
+  const diff = Math.round((endMs - startMs) / 86400000);
+  return diff <= 0 ? 1 : diff;
+};
+
+const formatIsoToDMY = (iso: string): string => {
+  const match = /^(\d{4})-(\d{2})-(\d{2})$/.exec((iso || '').trim());
+  if (!match) return (iso || '').trim();
+  return `${match[3]}/${match[2]}/${match[1]}`;
+};
+
+const formatTarikhWithTempoh = (mula: string, tamat: string, tempoh: number): string => {
+  const startClean = (mula || '').trim();
+  const endClean = (tamat || '').trim();
+  const hari = Math.max(1, Math.round(Number(tempoh) || 1));
+  if (startClean && endClean) {
+    const startDisplay = formatIsoToDMY(startClean);
+    const endDisplay = formatIsoToDMY(endClean);
+    if (startClean === endClean) {
+      return `${startDisplay} (${hari} hari)`;
+    }
+    return `${startDisplay} - ${endDisplay} (${hari} hari)`;
+  }
+  if (startClean) {
+    return `${formatIsoToDMY(startClean)} (${hari} hari)`;
+  }
+  if (endClean) {
+    return `${formatIsoToDMY(endClean)} (${hari} hari)`;
+  }
+  return '-';
+};
+
 const loadImageAsDataUrl = (src: string): Promise<string | null> =>
   new Promise((resolve) => {
     const img = new Image();
@@ -184,17 +247,16 @@ export const PengiraanBajetPage: React.FC = () => {
   const [isPreviewOpen, setIsPreviewOpen] = useState(false);
   const [previewOption, setPreviewOption] = useState<CalcMode>('makanDobi');
   const [programRefTitle, setProgramRefTitle] = useState('');
-  const [programDate, setProgramDate] = useState(() =>
-    new Date().toLocaleDateString('ms-MY', {
-      day: '2-digit',
-      month: '2-digit',
-      year: 'numeric',
-    })
+  const [tarikhMula, setTarikhMula] = useState(() => new Date().toISOString().slice(0, 10));
+  const [tarikhTamat, setTarikhTamat] = useState(() =>
+    addDaysToIso(new Date().toISOString().slice(0, 10), 2)
   );
+  const [tempohHari, setTempohHari] = useState<number>(2);
   const [programJabatan, setProgramJabatan] = useState(() =>
     currentUser?.jabatan && currentUser.jabatan !== 'SEMUA JABATAN' ? currentUser.jabatan : ''
   );
   const [programTempat, setProgramTempat] = useState<string>(() => selectedIabLocation.toUpperCase());
+  const [hotelTempat, setHotelTempat] = useState<string>('');
   const [isCustomJabatanMode, setIsCustomJabatanMode] = useState(false);
   const [isMobileMetaOpen, setIsMobileMetaOpen] = useState(false);
   const [previewZoomMode, setPreviewZoomMode] = useState<'fit' | 'readable'>('fit');
@@ -202,6 +264,42 @@ export const PengiraanBajetPage: React.FC = () => {
   useEffect(() => {
     setProgramTempat(selectedIabLocation.toUpperCase());
   }, [selectedIabLocation]);
+
+  const handleTarikhMulaChange = (nextMula: string) => {
+    setTarikhMula(nextMula);
+    if (nextMula && tarikhTamat) {
+      if (tarikhTamat < nextMula) {
+        setTarikhTamat(nextMula);
+        setTempohHari(1);
+      } else {
+        setTempohHari(computeDateDiffDays(nextMula, tarikhTamat));
+      }
+    }
+  };
+
+  const handleTarikhTamatChange = (nextTamat: string) => {
+    setTarikhTamat(nextTamat);
+    if (tarikhMula && nextTamat) {
+      if (nextTamat < tarikhMula) {
+        setTarikhMula(nextTamat);
+        setTempohHari(1);
+      } else {
+        setTempohHari(computeDateDiffDays(tarikhMula, nextTamat));
+      }
+    }
+  };
+
+  const formattedProgramDate = useMemo(
+    () => formatTarikhWithTempoh(tarikhMula, tarikhTamat, tempohHari),
+    [tarikhMula, tarikhTamat, tempohHari]
+  );
+
+  const getResolvedTempat = (mode: CalcMode): string => {
+    if (mode === 'hotel') {
+      return hotelTempat.trim().toUpperCase() || '-';
+    }
+    return (programTempat.trim() || selectedIabLocation).toUpperCase();
+  };
 
   // Responsive scaling for A4 Portrait preview sheet (794px x 1123px @ 96dpi)
   const previewContainerRef = useRef<HTMLDivElement>(null);
@@ -241,13 +339,15 @@ export const PengiraanBajetPage: React.FC = () => {
   }, [isPreviewOpen]);
 
   // Local editable unit-rate draft for Super Admin
-  const [rateDraft, setRateDraft] = useState<BudgetRatesConfig>(budgetRates);
+  const [rateDraft, setRateDraft] = useState<BudgetRatesConfig>(() =>
+    normalizeBudgetRates(budgetRates)
+  );
   const [saveNotice, setSaveNotice] = useState<{ type: 'success' | 'error'; text: string } | null>(
     null
   );
 
   useEffect(() => {
-    setRateDraft(budgetRates);
+    setRateDraft(normalizeBudgetRates(budgetRates));
   }, [budgetRates]);
 
   // Yellow-cell inputs (editable by any user / pelawat / admin / super admin)
@@ -346,6 +446,8 @@ export const PengiraanBajetPage: React.FC = () => {
   const hasUnsavedRateChanges = useMemo(() => {
     if (!isSuperAdmin) return false;
     return (
+      JSON.stringify(rateDraft.makanMinumByLocation || {}) !==
+        JSON.stringify(budgetRates.makanMinumByLocation || {}) ||
       JSON.stringify(rateDraft.makanMinum) !== JSON.stringify(budgetRates.makanMinum) ||
       JSON.stringify(rateDraft.dobi) !== JSON.stringify(budgetRates.dobi)
     );
@@ -363,12 +465,13 @@ export const PengiraanBajetPage: React.FC = () => {
     const defs: Array<{ key: MakanKey; label: string }> = [
       { key: 'sarapan', label: 'Sarapan' },
       { key: 'minumPagi', label: 'Minum pagi' },
-      { key: 'lunch', label: 'Lunch' },
+      { key: 'lunch', label: 'Makan Tengah hari' },
       { key: 'minumPetang', label: 'Minum Petang' },
-      { key: 'dinner', label: 'Dinner' },
+      { key: 'dinner', label: 'Makan Malam' },
     ];
+    const locRates = getMakanRatesForLocation(activeRates, selectedIabLocation);
     return defs.map((d) => {
-      const rm = Number(activeRates.makanMinum[d.key]) || 0;
+      const rm = Number(locRates[d.key]) || 0;
       const peserta = Number(activeMakanInputs[d.key]?.peserta) || 0;
       const bilHari = Number(activeMakanInputs[d.key]?.bilHari) || 0;
       return {
@@ -380,7 +483,7 @@ export const PengiraanBajetPage: React.FC = () => {
         jumlah: rm * peserta * bilHari,
       };
     });
-  }, [activeRates, activeMakanInputs]);
+  }, [activeRates, activeMakanInputs, selectedIabLocation]);
 
   const makanSubtotal = useMemo(
     () => makanRows.reduce((sum, r) => sum + r.jumlah, 0),
@@ -491,10 +594,20 @@ export const PengiraanBajetPage: React.FC = () => {
   const handleMakanRateChange = (key: MakanKey, val: string) => {
     if (!isSuperAdmin) return;
     const num = Math.max(0, parseFloat(val) || 0);
-    setRateDraft((prev) => ({
-      ...prev,
-      makanMinum: { ...prev.makanMinum, [key]: num },
-    }));
+    setRateDraft((prev) => {
+      const normalized = normalizeBudgetRates(prev);
+      const currentLocRates = getMakanRatesForLocation(normalized, selectedIabLocation);
+      const nextLocRates = { ...currentLocRates, [key]: num };
+      return {
+        ...normalized,
+        makanMinum:
+          selectedIabLocation === 'IAB Induk' ? nextLocRates : normalized.makanMinum,
+        makanMinumByLocation: {
+          ...(normalized.makanMinumByLocation || {}),
+          [selectedIabLocation]: nextLocRates,
+        },
+      };
+    });
   };
 
   const handleDobiRateChange = (key: DobiKey, val: string) => {
@@ -512,7 +625,7 @@ export const PengiraanBajetPage: React.FC = () => {
     if (res.success) {
       setSaveNotice({
         type: 'success',
-        text: 'Kadar kos seunit (RM) berjaya disimpan dan diselaraskan kepada semua pengguna.',
+        text: `Kadar kos seunit (RM) bagi ${selectedIabLocation} dan lokasi IAB lain berjaya disimpan secara berasingan.`,
       });
       setTimeout(() => setSaveNotice(null), 4000);
     } else {
@@ -525,12 +638,29 @@ export const PengiraanBajetPage: React.FC = () => {
 
   const handleResetRatesToDefault = () => {
     if (!isSuperAdmin) return;
-    setRateDraft(DEFAULT_BUDGET_RATES);
-    const res = updateBudgetRates(DEFAULT_BUDGET_RATES);
+    const normalized = normalizeBudgetRates(rateDraft);
+    const nextDobi = { ...normalized.dobi };
+    activeIabConfig.dobiKeys.forEach((k) => {
+      nextDobi[k] = DEFAULT_BUDGET_RATES.dobi[k];
+    });
+    const nextRates: BudgetRatesConfig = {
+      ...normalized,
+      makanMinum:
+        selectedIabLocation === 'IAB Induk'
+          ? { ...DEFAULT_BUDGET_RATES.makanMinum }
+          : normalized.makanMinum,
+      makanMinumByLocation: {
+        ...(normalized.makanMinumByLocation || {}),
+        [selectedIabLocation]: { ...DEFAULT_BUDGET_RATES.makanMinum },
+      },
+      dobi: nextDobi,
+    };
+    setRateDraft(nextRates);
+    const res = updateBudgetRates(nextRates);
     if (res.success) {
       setSaveNotice({
         type: 'success',
-        text: 'Kadar RM seunit telah ditetapkan semula kepada nilai asal.',
+        text: `Kadar RM seunit bagi ${selectedIabLocation} telah ditetapkan semula kepada nilai asal.`,
       });
       setTimeout(() => setSaveNotice(null), 4000);
     }
@@ -587,7 +717,7 @@ export const PengiraanBajetPage: React.FC = () => {
     if (!programJabatan && currentUser?.jabatan && currentUser.jabatan !== 'SEMUA JABATAN') {
       setProgramJabatan(currentUser.jabatan);
     }
-    if (!programTempat.trim()) {
+    if (mode === 'makanDobi' && !programTempat.trim()) {
       setProgramTempat(selectedIabLocation.toUpperCase());
     }
     setIsMobileMetaOpen(false);
@@ -604,10 +734,10 @@ export const PengiraanBajetPage: React.FC = () => {
 
   const handleExportExcel = (targetMode: CalcMode) => {
     const wb = XLSX.utils.book_new();
-    const resolvedTempat = (programTempat.trim() || selectedIabLocation).toUpperCase();
+    const resolvedTempat = getResolvedTempat(targetMode);
     const metaRows: (string | number)[][] = [
       ['NAMA PROGRAM:', programRefTitle.trim() || '-'],
-      ['TARIKH:', programDate.trim() || '-'],
+      ['TARIKH:', formattedProgramDate],
       ['JABATAN:', programJabatan.trim() || '-'],
       ['TEMPAT:', resolvedTempat],
       [],
@@ -811,7 +941,7 @@ export const PengiraanBajetPage: React.FC = () => {
                 fontStyle: 'bold' as const,
               },
             },
-            { content: programDate.trim() || '-' },
+            { content: formattedProgramDate },
           ],
           [
             {
@@ -831,7 +961,7 @@ export const PengiraanBajetPage: React.FC = () => {
                 fontStyle: 'bold' as const,
               },
             },
-            { content: (programTempat.trim() || selectedIabLocation).toUpperCase() },
+            { content: getResolvedTempat(targetMode) },
           ],
         ],
         theme: 'grid',
@@ -1804,9 +1934,9 @@ export const PengiraanBajetPage: React.FC = () => {
                             inputMode="decimal"
                             step="0.10"
                             min="0"
-                            value={rateDraft.makanMinum[row.key]}
+                            value={getMakanRatesForLocation(rateDraft, selectedIabLocation)[row.key]}
                             onChange={(e) => handleMakanRateChange(row.key, e.target.value)}
-                            aria-label={`Kadar RM ${row.label}`}
+                            aria-label={`Kadar RM ${row.label} (${selectedIabLocation})`}
                             className="w-full min-h-[44px] px-2.5 rounded-lg border border-blue-300 bg-blue-50 text-right text-sm font-bold text-blue-900 focus:outline-2 focus:outline-blue-600 tabular-nums"
                           />
                         ) : (
@@ -1880,9 +2010,9 @@ export const PengiraanBajetPage: React.FC = () => {
                               type="number"
                               step="0.10"
                               min="0"
-                              value={rateDraft.makanMinum[row.key]}
+                              value={getMakanRatesForLocation(rateDraft, selectedIabLocation)[row.key]}
                               onChange={(e) => handleMakanRateChange(row.key, e.target.value)}
-                              aria-label={`Kadar RM ${row.label}`}
+                              aria-label={`Kadar RM ${row.label} (${selectedIabLocation})`}
                               className="w-full h-10 px-2.5 rounded-lg border border-blue-300 bg-blue-50/70 text-right font-semibold text-blue-900 focus:bg-white focus:outline-2 focus:outline-blue-600 tabular-nums"
                             />
                           ) : (
@@ -2641,13 +2771,13 @@ export const PengiraanBajetPage: React.FC = () => {
                 </div>
               </div>
 
-              {/* Medan Tambahan: NAMA PROGRAM, TARIKH, JABATAN, TEMPAT (Boleh lipat pada mobile) */}
+              {/* Medan Tambahan: NAMA PROGRAM, TARIKH MULA, TARIKH AKHIR, TEMPOH, JABATAN, TEMPAT (Boleh lipat pada mobile) */}
               <div
                 className={`${
                   isMobileMetaOpen ? 'grid' : 'hidden sm:grid'
-                } grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-2 sm:gap-2.5 pt-1 sm:pt-0`}
+                } grid-cols-1 sm:grid-cols-2 lg:grid-cols-12 gap-2 sm:gap-2.5 pt-1 sm:pt-0`}
               >
-                <div>
+                <div className="lg:col-span-4">
                   <label
                     htmlFor="preview-nama-program"
                     className="block text-[11px] font-bold text-slate-700 uppercase mb-1"
@@ -2663,23 +2793,55 @@ export const PengiraanBajetPage: React.FC = () => {
                     className="w-full min-h-[38px] px-3 py-1.5 rounded-lg border border-slate-300 bg-white text-xs text-slate-900 placeholder:text-slate-400 focus:outline-2 focus:outline-blue-600"
                   />
                 </div>
-                <div>
+                <div className="lg:col-span-3">
                   <label
-                    htmlFor="preview-tarikh"
+                    htmlFor="preview-tarikh-mula"
                     className="block text-[11px] font-bold text-slate-700 uppercase mb-1"
                   >
-                    Tarikh
+                    Tarikh Mula
                   </label>
                   <input
-                    id="preview-tarikh"
-                    type="text"
-                    value={programDate}
-                    onChange={(e) => setProgramDate(e.target.value)}
-                    placeholder="Contoh: 15 - 17/11/2026"
-                    className="w-full min-h-[38px] px-3 py-1.5 rounded-lg border border-slate-300 bg-white text-xs text-slate-900 placeholder:text-slate-400 focus:outline-2 focus:outline-blue-600"
+                    id="preview-tarikh-mula"
+                    type="date"
+                    value={tarikhMula}
+                    onChange={(e) => handleTarikhMulaChange(e.target.value)}
+                    className="w-full min-h-[38px] px-2.5 py-1.5 rounded-lg border border-slate-300 bg-white text-xs text-slate-900 focus:outline-2 focus:outline-blue-600"
                   />
                 </div>
-                <div>
+                <div className="lg:col-span-3">
+                  <label
+                    htmlFor="preview-tarikh-tamat"
+                    className="block text-[11px] font-bold text-slate-700 uppercase mb-1"
+                  >
+                    Tarikh Akhir
+                  </label>
+                  <input
+                    id="preview-tarikh-tamat"
+                    type="date"
+                    min={tarikhMula || undefined}
+                    value={tarikhTamat}
+                    onChange={(e) => handleTarikhTamatChange(e.target.value)}
+                    className="w-full min-h-[38px] px-2.5 py-1.5 rounded-lg border border-slate-300 bg-white text-xs text-slate-900 focus:outline-2 focus:outline-blue-600"
+                  />
+                </div>
+                <div className="lg:col-span-2">
+                  <label
+                    htmlFor="preview-tempoh-hari"
+                    className="block text-[11px] font-bold text-slate-700 uppercase mb-1"
+                  >
+                    Tempoh (Hari)
+                  </label>
+                  <input
+                    id="preview-tempoh-hari"
+                    type="number"
+                    min="1"
+                    step="1"
+                    value={tempohHari}
+                    onChange={(e) => setTempohHari(Math.max(1, parseInt(e.target.value, 10) || 1))}
+                    className="w-full min-h-[38px] px-2.5 py-1.5 rounded-lg border border-slate-300 bg-white text-xs font-bold text-slate-900 text-center focus:outline-2 focus:outline-blue-600 tabular-nums"
+                  />
+                </div>
+                <div className="lg:col-span-6">
                   <div className="flex items-center justify-between mb-1">
                     <label
                       htmlFor="preview-jabatan"
@@ -2737,21 +2899,34 @@ export const PengiraanBajetPage: React.FC = () => {
                     </select>
                   )}
                 </div>
-                <div>
+                <div className="lg:col-span-6">
                   <label
                     htmlFor="preview-tempat"
                     className="block text-[11px] font-bold text-slate-700 uppercase mb-1"
                   >
-                    Tempat (Autofill Lokasi IAB)
+                    {previewOption === 'hotel'
+                      ? 'Tempat (Isi Manual)'
+                      : 'Tempat (Autofill Lokasi IAB)'}
                   </label>
-                  <input
-                    id="preview-tempat"
-                    type="text"
-                    value={programTempat}
-                    onChange={(e) => setProgramTempat(e.target.value.toUpperCase())}
-                    placeholder="Contoh: IAB CAWANGAN UTARA"
-                    className="w-full min-h-[38px] px-3 py-1.5 rounded-lg border border-slate-300 bg-white text-xs font-medium text-slate-900 placeholder:text-slate-400 focus:outline-2 focus:outline-blue-600 uppercase"
-                  />
+                  {previewOption === 'hotel' ? (
+                    <input
+                      id="preview-tempat"
+                      type="text"
+                      value={hotelTempat}
+                      onChange={(e) => setHotelTempat(e.target.value.toUpperCase())}
+                      placeholder="Taip nama hotel / tempat program secara manual..."
+                      className="w-full min-h-[38px] px-3 py-1.5 rounded-lg border border-slate-300 bg-white text-xs font-medium text-slate-900 placeholder:text-slate-400 focus:outline-2 focus:outline-blue-600 uppercase"
+                    />
+                  ) : (
+                    <input
+                      id="preview-tempat"
+                      type="text"
+                      value={programTempat}
+                      onChange={(e) => setProgramTempat(e.target.value.toUpperCase())}
+                      placeholder="Contoh: IAB CAWANGAN UTARA"
+                      className="w-full min-h-[38px] px-3 py-1.5 rounded-lg border border-slate-300 bg-white text-xs font-medium text-slate-900 placeholder:text-slate-400 focus:outline-2 focus:outline-blue-600 uppercase"
+                    />
+                  )}
                 </div>
               </div>
             </div>
@@ -2816,7 +2991,7 @@ export const PengiraanBajetPage: React.FC = () => {
                             TARIKH:
                           </td>
                           <td className="border border-slate-800 py-1 px-2.5 font-medium">
-                            {programDate.trim() || '-'}
+                            {formattedProgramDate}
                           </td>
                         </tr>
                         <tr>
@@ -2832,7 +3007,7 @@ export const PengiraanBajetPage: React.FC = () => {
                             TEMPAT:
                           </td>
                           <td className="border border-slate-800 py-1 px-2.5 font-medium uppercase truncate">
-                            {(programTempat.trim() || selectedIabLocation).toUpperCase()}
+                            {getResolvedTempat(previewOption)}
                           </td>
                         </tr>
                       </tbody>

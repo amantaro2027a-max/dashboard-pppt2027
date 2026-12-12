@@ -1,7 +1,6 @@
 import React, { createContext, useContext, useState, useEffect, useMemo, useRef, useCallback } from 'react';
 import {
   AdminUser,
-  FinancialSectionStats,
   Pegawai,
   ProgramFilterState,
   ProgramItem,
@@ -11,6 +10,7 @@ import {
   RekodPindaanBK04,
   ItemPerubahanBK04,
   BudgetRatesConfig,
+  MakanMinumRates,
   AdminLevelId,
   AccessMode,
   AdminRole,
@@ -46,7 +46,6 @@ import {
 } from '../utils/financeYear';
 import {
   aggregateProgramsByCode,
-  deduplicateProgramsByCode,
   getProgramDedupeKey,
 } from '../utils/programDedupe';
 import {
@@ -105,23 +104,6 @@ import {
   testFirestoreConnection,
 } from '../firebase';
 
-interface FlashCardGroup1Stats {
-  bilanganProgram: number;
-  bilanganJenisProgram: number;
-  jumlahPeserta: number;
-  bilanganSumberKewangan: number;
-  jumlahHariProgram: number;
-  purataPeserta: number;
-}
-
-interface FlashCardGroup2Stats {
-  bilanganSelesai: number;
-  bilanganDalamTindakan: number;
-  bilanganTanggung: number;
-  bilanganBelumAmbilTindakan: number;
-  bilanganBatal: number;
-}
-
 export interface FilterScope {
   levelId?: AdminLevelId;
   isPusatRestricted: boolean;
@@ -156,8 +138,8 @@ interface ProgramContextType {
   setIsExportOpen: (open: boolean) => void;
   programToEdit: ProgramItem | null;
   setProgramToEdit: (prog: ProgramItem | null) => void;
-  activeTab: 'welcome' | 'selamatDatang' | 'dashboard' | 'bersepadu' | 'perincian' | 'analisisPegawai' | 'pengiraan' | 'pusat' | 'jabatan' | 'pegawai' | 'iabAll' | 'klusterProfesional' | 'klusterLatihan' | 'admin' | 'monitoring' | 'peruntukan' | 'perbelanjaan' | 'subwaran' | 'baki';
-  setActiveTab: (tab: 'welcome' | 'selamatDatang' | 'dashboard' | 'bersepadu' | 'perincian' | 'analisisPegawai' | 'pengiraan' | 'pusat' | 'jabatan' | 'pegawai' | 'iabAll' | 'klusterProfesional' | 'klusterLatihan' | 'admin' | 'monitoring' | 'peruntukan' | 'perbelanjaan' | 'subwaran' | 'baki') => void;
+  activeTab: 'welcome' | 'selamatDatang' | 'bersepadu' | 'perincian' | 'analisisPegawai' | 'pengiraan' | 'pusat' | 'jabatan' | 'pegawai' | 'iabAll' | 'klusterProfesional' | 'klusterLatihan' | 'admin' | 'monitoring' | 'peruntukan' | 'perbelanjaan' | 'subwaran' | 'baki';
+  setActiveTab: (tab: 'welcome' | 'selamatDatang' | 'bersepadu' | 'perincian' | 'analisisPegawai' | 'pengiraan' | 'pusat' | 'jabatan' | 'pegawai' | 'iabAll' | 'klusterProfesional' | 'klusterLatihan' | 'admin' | 'monitoring' | 'peruntukan' | 'perbelanjaan' | 'subwaran' | 'baki') => void;
 
   // Program CRUD
   addProgram: (data: Omit<ProgramItem, 'id'>) => { success: boolean; message?: string };
@@ -167,10 +149,6 @@ interface ProgramContextType {
   importPrograms: (newPrograms: ProgramItem[], mode: 'replace' | 'merge') => { success: boolean; message?: string; count?: number };
   resetToDefaultData: () => void;
 
-  // Stats
-  group1Stats: FlashCardGroup1Stats;
-  group2Stats: FlashCardGroup2Stats;
-  financialStats: FinancialSectionStats;
   viewProgramDetail: (prog: ProgramItem) => void;
 
   // Auth, RBAC & Admin Management
@@ -401,13 +379,47 @@ export const DEFAULT_MONITORING_SETTINGS: MonitoringSettings = {
   enableSecurityAlerts: true,
 };
 
+const IAB_BUDGET_LOCATIONS = [
+  'IAB Induk',
+  'IAB Cawangan Genting Highlands',
+  'IAB Cawangan Utara',
+  'IAB Cawangan Sarawak',
+  'IAB Cawangan Sabah',
+] as const;
+
+const DEFAULT_MAKAN_MINUM_RATES: MakanMinumRates = {
+  sarapan: 7.2,
+  minumPagi: 5.4,
+  lunch: 13.5,
+  minumPetang: 5.4,
+  dinner: 13.5,
+};
+
+const toNonNegRate = (val: unknown, fallback: number): number => {
+  if (val === undefined || val === null || val === '') return fallback;
+  const num = Number(val);
+  return Number.isFinite(num) ? Math.max(0, num) : fallback;
+};
+
+const sanitizeMakanMinumRates = (
+  raw?: Partial<MakanMinumRates> | null,
+  fallback: MakanMinumRates = DEFAULT_MAKAN_MINUM_RATES
+): MakanMinumRates => ({
+  sarapan: toNonNegRate(raw?.sarapan, fallback.sarapan),
+  minumPagi: toNonNegRate(raw?.minumPagi, fallback.minumPagi),
+  lunch: toNonNegRate(raw?.lunch, fallback.lunch),
+  minumPetang: toNonNegRate(raw?.minumPetang, fallback.minumPetang),
+  dinner: toNonNegRate(raw?.dinner, fallback.dinner),
+});
+
 export const DEFAULT_BUDGET_RATES: BudgetRatesConfig = {
-  makanMinum: {
-    sarapan: 7.2,
-    minumPagi: 5.4,
-    lunch: 13.5,
-    minumPetang: 5.4,
-    dinner: 13.5,
+  makanMinum: { ...DEFAULT_MAKAN_MINUM_RATES },
+  makanMinumByLocation: {
+    'IAB Induk': { ...DEFAULT_MAKAN_MINUM_RATES },
+    'IAB Cawangan Genting Highlands': { ...DEFAULT_MAKAN_MINUM_RATES },
+    'IAB Cawangan Utara': { ...DEFAULT_MAKAN_MINUM_RATES },
+    'IAB Cawangan Sarawak': { ...DEFAULT_MAKAN_MINUM_RATES },
+    'IAB Cawangan Sabah': { ...DEFAULT_MAKAN_MINUM_RATES },
   },
   dobi: {
     inapanIabi: 10.0,
@@ -417,6 +429,38 @@ export const DEFAULT_BUDGET_RATES: BudgetRatesConfig = {
     iabcswk: 10.0,
     iabcsbh: 10.0,
   },
+};
+
+export const normalizeBudgetRates = (raw?: Partial<BudgetRatesConfig> | null): BudgetRatesConfig => {
+  const baseMakan = sanitizeMakanMinumRates(raw?.makanMinum, DEFAULT_MAKAN_MINUM_RATES);
+  const makanMinumByLocation: Record<string, MakanMinumRates> = {};
+  IAB_BUDGET_LOCATIONS.forEach((loc) => {
+    makanMinumByLocation[loc] = sanitizeMakanMinumRates(
+      raw?.makanMinumByLocation?.[loc],
+      baseMakan
+    );
+  });
+  if (raw?.makanMinumByLocation) {
+    Object.entries(raw.makanMinumByLocation).forEach(([loc, rates]) => {
+      if (!makanMinumByLocation[loc] && rates) {
+        makanMinumByLocation[loc] = sanitizeMakanMinumRates(rates, baseMakan);
+      }
+    });
+  }
+  return {
+    makanMinum: { ...(makanMinumByLocation['IAB Induk'] || baseMakan) },
+    makanMinumByLocation,
+    dobi: {
+      inapanIabi: toNonNegRate(raw?.dobi?.inapanIabi, DEFAULT_BUDGET_RATES.dobi.inapanIabi),
+      bestari: toNonNegRate(raw?.dobi?.bestari, DEFAULT_BUDGET_RATES.dobi.bestari),
+      eksekutif: toNonNegRate(raw?.dobi?.eksekutif, DEFAULT_BUDGET_RATES.dobi.eksekutif),
+      iabcu: toNonNegRate(raw?.dobi?.iabcu, DEFAULT_BUDGET_RATES.dobi.iabcu),
+      iabcswk: toNonNegRate(raw?.dobi?.iabcswk, DEFAULT_BUDGET_RATES.dobi.iabcswk),
+      iabcsbh: toNonNegRate(raw?.dobi?.iabcsbh, DEFAULT_BUDGET_RATES.dobi.iabcsbh),
+    },
+    ...(raw?.updatedAt ? { updatedAt: raw.updatedAt } : {}),
+    ...(raw?.updatedBy ? { updatedBy: raw.updatedBy } : {}),
+  };
 };
 
 const INITIAL_FASA_PERUNTUKAN: FasaPeruntukanRecord[] = [
@@ -842,16 +886,10 @@ export const ProgramProvider: React.FC<{ children: React.ReactNode }> = ({ child
     try {
       const saved = localStorage.getItem(STORAGE_BUDGET_RATES);
       if (saved) {
-        const parsed = JSON.parse(saved);
-        return {
-          makanMinum: { ...DEFAULT_BUDGET_RATES.makanMinum, ...(parsed?.makanMinum || {}) },
-          dobi: { ...DEFAULT_BUDGET_RATES.dobi, ...(parsed?.dobi || {}) },
-          updatedAt: parsed?.updatedAt,
-          updatedBy: parsed?.updatedBy,
-        };
+        return normalizeBudgetRates(JSON.parse(saved));
       }
     } catch {}
-    return DEFAULT_BUDGET_RATES;
+    return normalizeBudgetRates(DEFAULT_BUDGET_RATES);
   });
 
   // Jabatan Allocations, Pullbacks & Pusat-Jabatan Messages
@@ -893,7 +931,7 @@ export const ProgramProvider: React.FC<{ children: React.ReactNode }> = ({ child
   const [isFormOpen, setIsFormOpen] = useState(false);
   const [isExportOpen, setIsExportOpen] = useState(false);
   const [programToEdit, setProgramToEdit] = useState<ProgramItem | null>(null);
-  const [activeTab, setActiveTabState] = useState<'welcome' | 'selamatDatang' | 'dashboard' | 'bersepadu' | 'perincian' | 'analisisPegawai' | 'pengiraan' | 'pusat' | 'jabatan' | 'pegawai' | 'iabAll' | 'klusterProfesional' | 'klusterLatihan' | 'admin' | 'monitoring' | 'peruntukan' | 'perbelanjaan' | 'subwaran' | 'baki'>('welcome');
+  const [activeTab, setActiveTabState] = useState<'welcome' | 'selamatDatang' | 'bersepadu' | 'perincian' | 'analisisPegawai' | 'pengiraan' | 'pusat' | 'jabatan' | 'pegawai' | 'iabAll' | 'klusterProfesional' | 'klusterLatihan' | 'admin' | 'monitoring' | 'peruntukan' | 'perbelanjaan' | 'subwaran' | 'baki'>('welcome');
 
   const [notificationPopup, setNotificationPopup] = useState<NotificationPopupState>({
     isOpen: false,
@@ -1162,12 +1200,7 @@ export const ProgramProvider: React.FC<{ children: React.ReactNode }> = ({ child
               if (Array.isArray(data?.jenisProgramList)) setJenisProgramList(data.jenisProgramList);
               if (data?.jawatanList) setJawatanList(data.jawatanList);
               if (data?.budgetRates) {
-                setBudgetRates({
-                  makanMinum: { ...DEFAULT_BUDGET_RATES.makanMinum, ...(data.budgetRates.makanMinum || {}) },
-                  dobi: { ...DEFAULT_BUDGET_RATES.dobi, ...(data.budgetRates.dobi || {}) },
-                  updatedAt: data.budgetRates.updatedAt,
-                  updatedBy: data.budgetRates.updatedBy,
-                });
+                setBudgetRates(normalizeBudgetRates(data.budgetRates));
               }
               if (data?.monitoringSettings) {
                 setMonitoringSettings({
@@ -1736,7 +1769,7 @@ export const ProgramProvider: React.FC<{ children: React.ReactNode }> = ({ child
 
   // Wrapper for setActiveTab that logs navigation & page duration automatically
   const setActiveTab: ProgramContextType['setActiveTab'] = (nextTab) => {
-    const resolvedTab = !currentUser && nextTab === 'dashboard' ? 'admin' : nextTab;
+    const resolvedTab = nextTab;
     const prevTab = pageVisitRef.current.tab;
     const nowMs = Date.now();
     const elapsedSec = Math.max(0, Math.round((nowMs - pageVisitRef.current.enteredAtMs) / 1000));
@@ -2006,7 +2039,7 @@ export const ProgramProvider: React.FC<{ children: React.ReactNode }> = ({ child
 
   const getPageAccessMode = (pageKey: string): 'none' | AccessMode => {
     const key = pageKey.trim().toUpperCase();
-    // Default view-only unless logged in (Dashboard Program hidden from visitors)
+    // Default view-only unless logged in
     if (!currentUser) {
       if (key === 'PENGIRAAN BAJET') {
         return 'view';
@@ -3470,149 +3503,6 @@ export const ProgramProvider: React.FC<{ children: React.ReactNode }> = ({ child
       return true;
     });
   }, [programs, filters, filterScope]);
-
-  // Deduplicated filtered programs by Kod Program so same program is never counted or summed twice
-  const uniqueFilteredPrograms = useMemo(
-    () => deduplicateProgramsByCode(filteredPrograms),
-    [filteredPrograms]
-  );
-
-  // Flash Card Group 1 Stats
-  const group1Stats = useMemo<FlashCardGroup1Stats>(() => {
-    const uniqueJenis = new Set<string>();
-    const uniqueSumber = new Set<string>();
-    let totalPeserta = 0;
-    let totalHari = 0;
-
-    uniqueFilteredPrograms.forEach((p) => {
-      if (p.jenisProgram) uniqueJenis.add(p.jenisProgram);
-      if (p.sumberKewangan) uniqueSumber.add(p.sumberKewangan);
-      totalPeserta += Number(p.bilanganPeserta) || 0;
-      totalHari += Number(p.jumlahHari) || 0;
-    });
-
-    const bilanganProgram = uniqueFilteredPrograms.length;
-    const purataPeserta = bilanganProgram > 0 ? Math.round(totalPeserta / bilanganProgram) : 0;
-
-    return {
-      bilanganProgram,
-      bilanganJenisProgram: uniqueJenis.size,
-      jumlahPeserta: totalPeserta,
-      bilanganSumberKewangan: uniqueSumber.size,
-      jumlahHariProgram: totalHari,
-      purataPeserta,
-    };
-  }, [uniqueFilteredPrograms]);
-
-  // Flash Card Group 2 Stats
-  const group2Stats = useMemo<FlashCardGroup2Stats>(() => {
-    let selesai = 0;
-    let dalamTindakan = 0;
-    let tanggung = 0;
-    let belumAmbilTindakan = 0;
-    let batal = 0;
-
-    uniqueFilteredPrograms.forEach((p) => {
-      const status = (p.statusProgram || '').trim().toUpperCase();
-      if (status === 'SELESAI') selesai++;
-      else if (status === 'DALAM TINDAKAN') dalamTindakan++;
-      else if (status === 'TANGGUNG') tanggung++;
-      else if (status === 'BELUM AMBIL TINDAKAN') belumAmbilTindakan++;
-      else if (status === 'BATAL') batal++;
-    });
-
-    return {
-      bilanganSelesai: selesai,
-      bilanganDalamTindakan: dalamTindakan,
-      bilanganTanggung: tanggung,
-      bilanganBelumAmbilTindakan: belumAmbilTindakan,
-      bilanganBatal: batal,
-    };
-  }, [uniqueFilteredPrograms]);
-
-  // Financial Section Stats
-  const financialStats = useMemo<FinancialSectionStats>(() => {
-    let d21 = 0;
-    let d24 = 0;
-    let d27 = 0;
-    let d29 = 0;
-    let dTotal = 0;
-
-    let b21 = 0;
-    let b24 = 0;
-    let b27 = 0;
-    let b29 = 0;
-    let bTotal = 0;
-
-    uniqueFilteredPrograms.forEach((p) => {
-      const os21 = Number(p.os21000) || 0;
-      const os24 = Number(p.os24000) || 0;
-      const os27 = Number(p.os27000) || 0;
-      const os29 = Number(p.os29000) || 0;
-      const totalProg = Number(p.jumlahRm) || (os21 + os24 + os27 + os29);
-
-      d21 += os21;
-      d24 += os24;
-      d27 += os27;
-      d29 += os29;
-      dTotal += totalProg;
-
-      let bel21 = p.os21000Belanja;
-      let bel24 = p.os24000Belanja;
-      let bel27 = p.os27000Belanja;
-      let bel29 = p.os29000Belanja;
-
-      const isSelesaiOrTanggung =
-        p.statusProgram === 'SELESAI' || p.statusProgram === 'TANGGUNG';
-
-      if (!isSelesaiOrTanggung) {
-        bel21 = 0;
-        bel24 = 0;
-        bel27 = 0;
-        bel29 = 0;
-      } else if (
-        bel21 === undefined ||
-        bel24 === undefined ||
-        bel27 === undefined ||
-        bel29 === undefined
-      ) {
-        const factor = p.statusProgram === 'SELESAI' ? 0.94 : 0.5;
-        bel21 = bel21 ?? Math.round(os21 * factor);
-        bel24 = bel24 ?? Math.round(os24 * factor);
-        bel27 = bel27 ?? Math.round(os27 * factor);
-        bel29 = bel29 ?? Math.round(os29 * factor);
-      }
-
-      const belTotalProg =
-        p.jumlahBelanjaRm ?? (Number(bel21) + Number(bel24) + Number(bel27) + Number(bel29));
-
-      b21 += Number(bel21) || 0;
-      b24 += Number(bel24) || 0;
-      b27 += Number(bel27) || 0;
-      b29 += Number(bel29) || 0;
-      bTotal += Number(belTotalProg) || 0;
-    });
-
-    return {
-      diterimaOs21: d21,
-      diterimaOs24: d24,
-      diterimaOs27: d27,
-      diterimaOs29: d29,
-      diterimaKeseluruhan: dTotal,
-
-      dibelanjaOs21: b21,
-      dibelanjaOs24: b24,
-      dibelanjaOs27: b27,
-      dibelanjaOs29: b29,
-      dibelanjaKeseluruhan: bTotal,
-
-      bakiOs21: Math.max(0, d21 - b21),
-      bakiOs24: Math.max(0, d24 - b24),
-      bakiOs27: Math.max(0, d27 - b27),
-      bakiOs29: Math.max(0, d29 - b29),
-      bakiKeseluruhan: Math.max(0, dTotal - bTotal),
-    };
-  }, [uniqueFilteredPrograms]);
 
   const viewProgramDetail = (prog: ProgramItem) => {
     setSelectedProgram(prog);
@@ -6128,31 +6018,17 @@ export const ProgramProvider: React.FC<{ children: React.ReactNode }> = ({ child
     if (!currentUser || !isSuperAdmin) {
       return { success: false, message: 'Hanya Super Admin dibenarkan mengubah kadar RM seunit.' };
     }
-    const sanitizedRates: BudgetRatesConfig = {
-      makanMinum: {
-        sarapan: Math.max(0, Number(newRates.makanMinum.sarapan) || 0),
-        minumPagi: Math.max(0, Number(newRates.makanMinum.minumPagi) || 0),
-        lunch: Math.max(0, Number(newRates.makanMinum.lunch) || 0),
-        minumPetang: Math.max(0, Number(newRates.makanMinum.minumPetang) || 0),
-        dinner: Math.max(0, Number(newRates.makanMinum.dinner) || 0),
-      },
-      dobi: {
-        inapanIabi: Math.max(0, Number(newRates.dobi.inapanIabi) || 0),
-        bestari: Math.max(0, Number(newRates.dobi.bestari) || 0),
-        eksekutif: Math.max(0, Number(newRates.dobi.eksekutif) || 0),
-        iabcu: Math.max(0, Number(newRates.dobi.iabcu) || 0),
-        iabcswk: Math.max(0, Number(newRates.dobi.iabcswk) || 0),
-        iabcsbh: Math.max(0, Number(newRates.dobi.iabcsbh) || 0),
-      },
+    const sanitizedRates = normalizeBudgetRates({
+      ...newRates,
       updatedAt: new Date().toISOString().slice(0, 10),
       updatedBy: currentUser.name || currentUser.id,
-    };
+    });
     setBudgetRates(sanitizedRates);
     syncMasterDataToFirestore({ budgetRates: sanitizedRates });
     logActivity({
       action_type: 'ADMIN_ACTION',
       module_name: 'Pengiraan Bajet',
-      activity_description: `Updated system unit cost rates (Makan Minum & Dobi)`,
+      activity_description: `Updated system unit cost rates (Makan Minum mengikut lokasi IAB & Dobi)`,
       record_id: 'budgetRates',
       status: 'SUCCESS',
     });
@@ -6185,9 +6061,6 @@ export const ProgramProvider: React.FC<{ children: React.ReactNode }> = ({ child
         deleteMultiplePrograms,
         importPrograms,
         resetToDefaultData,
-        group1Stats,
-        group2Stats,
-        financialStats,
         viewProgramDetail,
         currentUser,
         firebaseUser,

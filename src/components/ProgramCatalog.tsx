@@ -537,10 +537,10 @@ export const ProgramCatalog: React.FC = () => {
               <ArrowRight className="w-4 h-4" />
             </button>
             <button
-              onClick={() => setActiveTab(currentUser ? 'dashboard' : 'pengiraan')}
+              onClick={() => setActiveTab(currentUser ? 'selamatDatang' : 'pengiraan')}
               className="inline-flex items-center gap-2 px-5 py-2.5 text-xs font-semibold text-slate-700 bg-slate-100 hover:bg-slate-200 rounded-lg transition-colors cursor-pointer"
             >
-              <span>{currentUser ? 'Kembali ke Dashboard Program' : 'Kembali ke Pengiraan Bajet'}</span>
+              <span>{currentUser ? 'Kembali ke Selamat Datang' : 'Kembali ke Pengiraan Bajet'}</span>
             </button>
           </div>
         </div>

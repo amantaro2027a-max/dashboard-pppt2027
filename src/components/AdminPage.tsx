@@ -679,7 +679,6 @@ export const AdminPage: React.FC = () => {
 
   // REQUIREMENT: Pages available for permission assignment
   const AVAILABLE_PAGES = [
-    { key: 'DASHBOARD PROGRAM', label: 'DASHBOARD PROGRAM' },
     { key: 'DASHBOARD BERSEPADU', label: 'DASHBOARD BERSEPADU' },
     { key: 'IAB ALL', label: 'PAGE IAB ALL' },
     { key: 'KLUSTER KHIDMAT PROFESIONAL', label: 'PAGE KLUSTER KHIDMAT PROFESIONAL' },
@@ -957,15 +956,6 @@ export const AdminPage: React.FC = () => {
           >
             Kembali ke Selamat Datang
           </button>
-          {getPageAccessMode('DASHBOARD PROGRAM') !== 'none' && (
-            <button
-              type="button"
-              onClick={() => setActiveTab('dashboard')}
-              className="px-4 py-2 text-xs font-semibold text-slate-700 bg-slate-100 hover:bg-slate-200 rounded-lg transition-colors cursor-pointer"
-            >
-              Dashboard Program
-            </button>
-          )}
         </div>
       </div>
     );
@@ -2151,7 +2141,7 @@ export const AdminPage: React.FC = () => {
       {/* ------------------------------------------------------------- */}
       {adminTab === 'programs' && (
         <div className="space-y-4">
-          {/* Penapis Data Program Admin (Sama seperti Dashboard Program) */}
+          {/* Penapis Data Program Admin */}
           <FilterBar showTahunBulan={true} showStatusFilter={true} />
 
           {programBannerMsg && (

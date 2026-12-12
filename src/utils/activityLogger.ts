@@ -98,8 +98,6 @@ export function resolveModuleLabel(tabId: string): string {
       return 'Laman Utama';
     case 'selamatDatang':
       return 'Selamat Datang';
-    case 'dashboard':
-      return 'Dashboard Program';
     case 'bersepadu':
       return 'Dashboard Bersepadu';
     case 'perincian':

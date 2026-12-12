@@ -828,10 +828,6 @@ export const SelamatDatangPage: React.FC = () => {
             <button
               type="button"
               onClick={() => {
-                if (getPageAccessMode('DASHBOARD PROGRAM') !== 'none') {
-                  setActiveTab('dashboard');
-                  return;
-                }
                 const fallbackOrder: Array<{ tab: any; key: string }> = [
                   { tab: 'bersepadu', key: 'DASHBOARD BERSEPADU' },
                   { tab: 'perincian', key: 'PERINCIAN PROGRAM' },

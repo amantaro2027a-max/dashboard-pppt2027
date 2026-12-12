@@ -39,6 +39,7 @@ import {
 } from 'lucide-react';
 import { PusatJabatanChatSection } from './PusatJabatanChatSection';
 import { DashboardPusatSection } from './DashboardPusatSection';
+import { PusatPelaporanSection } from './PusatPelaporanSection';
 
 const OS_META: Array<{
   key: 'os21000' | 'os24000' | 'os27000' | 'os29000';
@@ -182,6 +183,7 @@ export const PusatPage: React.FC = () => {
     s2b: boolean;
     s2c: boolean;
     chat: boolean;
+    pelaporan: boolean;
   }>({
     dashboardPusat: false,
     peruntukanPusat: false,
@@ -189,6 +191,7 @@ export const PusatPage: React.FC = () => {
     s2b: false,
     s2c: false,
     chat: false,
+    pelaporan: false,
   });
 
   const toggleSection = (key: keyof typeof expandedSections) => {
@@ -753,10 +756,10 @@ export const PusatPage: React.FC = () => {
               </button>
             )}
             <button
-              onClick={() => setActiveTab('dashboard')}
+              onClick={() => setActiveTab('selamatDatang')}
               className="inline-flex items-center gap-2 px-5 py-2.5 text-xs font-semibold text-slate-600 hover:text-slate-900 bg-slate-100 hover:bg-slate-200 rounded-lg transition-colors cursor-pointer"
             >
-              Kembali ke Dashboard Program
+              Kembali ke Selamat Datang
             </button>
           </div>
         </div>
@@ -1130,21 +1133,10 @@ export const PusatPage: React.FC = () => {
         pusatPrograms={pusatPrograms}
         allPusatPrograms={allPusatPrograms}
         pusatOfficers={pusatOfficers}
-        allPegawaiList={pegawaiList}
         isExpanded={expandedSections.dashboardPusat}
         onToggleExpand={() => toggleSection('dashboardPusat')}
         onViewProgram={viewProgramDetail}
         onDrillDown={(title, subtitle, items) => setDrillModal({ title, subtitle, items })}
-        onLogExport={(description) =>
-          logActivity({
-            action_type: 'EXPORT',
-            module_name: 'Page Pusat · Dashboard Pusat',
-            activity_description: description,
-            record_id: selectedPusat || 'IAB',
-            status: 'SUCCESS',
-          })
-        }
-        onNotify={showNotification}
       />
 
       {/* ================================================================= */}
@@ -2057,6 +2049,30 @@ export const PusatPage: React.FC = () => {
           canEdit={isSuperAdmin || pageMode === 'edit'}
         />
       )}
+
+      {/* ================================================================= */}
+      {/* 8. MODUL PELAPORAN RASMI PUSAT                                    */}
+      {/* ================================================================= */}
+      <PusatPelaporanSection
+        selectedPusat={selectedPusat}
+        filterTahun={filterTahun}
+        jabatansUnderPusat={jabatansUnderPusat}
+        pusatPrograms={pusatPrograms}
+        pusatOfficers={pusatOfficers}
+        allPegawaiList={pegawaiList}
+        isExpanded={expandedSections.pelaporan}
+        onToggleExpand={() => toggleSection('pelaporan')}
+        onLogExport={(description) =>
+          logActivity({
+            action_type: 'EXPORT',
+            module_name: 'Page Pusat · Modul Pelaporan Rasmi Pusat',
+            activity_description: description,
+            record_id: selectedPusat || 'IAB',
+            status: 'SUCCESS',
+          })
+        }
+        onNotify={showNotification}
+      />
 
       {/* Drill-down Programs Modal */}
       {drillModal && (

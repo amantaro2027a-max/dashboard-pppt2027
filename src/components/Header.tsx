@@ -99,13 +99,6 @@ export const Header: React.FC = () => {
       iconBg: 'bg-amber-100 text-amber-700',
     },
     {
-      id: 'dashboard',
-      label: 'Dashboard Program',
-      desc: 'Pemantauan statistik perancangan & status program',
-      icon: LayoutDashboard,
-      iconBg: 'bg-blue-100 text-blue-700',
-    },
-    {
       id: 'bersepadu',
       label: 'Dashboard Bersepadu',
       desc: 'Analitik eksekutif & risikan bersepadu program',
@@ -200,7 +193,7 @@ export const Header: React.FC = () => {
   ];
 
   const visibleMenuItems = allMenuItems.filter((item) => {
-    // 1. Pengiraan Bajet dibenarkan untuk akses pelawat dari Laman Utama (Dashboard Program disembunyikan daripada pelawat)
+    // 1. Pengiraan Bajet dibenarkan untuk akses pelawat dari Laman Utama
     if (item.id === 'pengiraan') {
       return true;
     }
@@ -222,7 +215,6 @@ export const Header: React.FC = () => {
 
     // 4. Pengguna selain Super Admin tidak dibenarkan melihat Portal Pengurusan Pentadbir (Admin)
     if (item.id === 'admin') return false;
-    if (item.id === 'dashboard') return getPageAccessMode('DASHBOARD PROGRAM') !== 'none';
     if (item.id === 'bersepadu') return getPageAccessMode('DASHBOARD BERSEPADU') !== 'none';
     if (item.id === 'perincian') return getPageAccessMode('PERINCIAN PROGRAM') !== 'none';
     if (item.id === 'analisisPegawai') return getPageAccessMode('ANALISIS PEGAWAI') !== 'none';
